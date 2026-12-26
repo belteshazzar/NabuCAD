@@ -53,7 +53,7 @@ A build cannot hang or crash its host: one that runs past its time limit is stop
 To use it in another project, install a packaged release. The release carries the built core; the repository does not, so a `github:` dependency cannot build anything.
 
 ```sh
-npm install https://github.com/belteshazzar/NabuCAD/releases/download/v0.4.0/nabucad-0.4.0.tgz
+npm install https://github.com/belteshazzar/NabuCAD/releases/download/v0.5.0/nabucad-0.5.0.tgz
 ```
 
 The [releases page](https://github.com/belteshazzar/NabuCAD/releases) lists them. Pushing a `v<version>` tag that matches `package.json` builds the core, packs it, checks the tarball installs and builds a model on its own (`npm run pack:check`) and publishes it.
