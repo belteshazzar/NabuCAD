@@ -1,34 +1,34 @@
 /*
  * .temen archives: a project as a plain zip, read and written in memory with miniz.
  *
- * Independent of any TemenCore and of the JavaScript engine, so a host (the Swift app, the native
- * command line tool) can open and save projects without building anything. temen_archive_read gives
- * the entries exactly as stored; temen_project_read applies the web app's Project.fromZip rules
+ * Independent of any NabuCore and of the JavaScript engine, so a host (the Swift app, the native
+ * command line tool) can open and save projects without building anything. nabu_archive_read gives
+ * the entries exactly as stored; nabu_project_read applies the web app's Project.fromZip rules
  * (src/project.js), which must stay in step with it.
  */
 #include <stdlib.h>
 #include <string.h>
 
-#include "temencad.h"
+#include "nabucad.h"
 #include "miniz/miniz.h"
 
 /* miniz allocates with its default callbacks, which are malloc, realloc and free, so its buffers are
  * released with free() here. */
 
 /* A guard against zip bombs and corrupt directories: a project is scripts, fonts, meshes and images. */
-#define TEMEN_ARCHIVE_MAX_ENTRIES 65535u
-#define TEMEN_ARCHIVE_MAX_TOTAL ((mz_uint64)1 << 30) /* 1 GiB uncompressed */
+#define NABU_ARCHIVE_MAX_ENTRIES 65535u
+#define NABU_ARCHIVE_MAX_TOTAL ((mz_uint64)1 << 30) /* 1 GiB uncompressed */
 
-struct TemenArchive {
-    TemenFile *entries;
+struct NabuArchive {
+    NabuFile *entries;
     size_t n;
-    TemenFile *extras; /* temen_project_read: the app's own data under .assistant/ */
+    NabuFile *extras; /* nabu_project_read: the app's own data under .assistant/ */
     size_t n_extras;
 };
 
 static void set_error(const char **error, const char *msg) { if (error) *error = msg; }
 
-void temen_archive_free(TemenArchive *a) {
+void nabu_archive_free(NabuArchive *a) {
     if (!a) return;
     for (size_t i = 0; i < a->n; i++) { free((void *)a->entries[i].name); free((void *)a->entries[i].data); }
     for (size_t i = 0; i < a->n_extras; i++) { free((void *)a->extras[i].name); free((void *)a->extras[i].data); }
@@ -37,7 +37,7 @@ void temen_archive_free(TemenArchive *a) {
     free(a);
 }
 
-TemenArchive *temen_archive_read(const void *bytes, size_t len, const char **error) {
+NabuArchive *nabu_archive_read(const void *bytes, size_t len, const char **error) {
     set_error(error, NULL);
     mz_zip_archive zip;
     memset(&zip, 0, sizeof zip);
@@ -46,9 +46,9 @@ TemenArchive *temen_archive_read(const void *bytes, size_t len, const char **err
         return NULL;
     }
     mz_uint count = mz_zip_reader_get_num_files(&zip);
-    TemenArchive *a = calloc(1, sizeof *a);
-    if (!a || count > TEMEN_ARCHIVE_MAX_ENTRIES || !(a->entries = calloc(count ? count : 1, sizeof *a->entries))) {
-        set_error(error, a && count > TEMEN_ARCHIVE_MAX_ENTRIES ? "too many entries in the archive" : "out of memory");
+    NabuArchive *a = calloc(1, sizeof *a);
+    if (!a || count > NABU_ARCHIVE_MAX_ENTRIES || !(a->entries = calloc(count ? count : 1, sizeof *a->entries))) {
+        set_error(error, a && count > NABU_ARCHIVE_MAX_ENTRIES ? "too many entries in the archive" : "out of memory");
         free(a);
         mz_zip_reader_end(&zip);
         return NULL;
@@ -60,7 +60,7 @@ TemenArchive *temen_archive_read(const void *bytes, size_t len, const char **err
         if (st.m_is_directory) continue;
         if (st.m_is_encrypted) { set_error(error, "the archive is encrypted"); goto fail_msg; }
         total += st.m_uncomp_size;
-        if (total > TEMEN_ARCHIVE_MAX_TOTAL) { set_error(error, "the archive is too large (over 1 GiB uncompressed)"); goto fail_msg; }
+        if (total > NABU_ARCHIVE_MAX_TOTAL) { set_error(error, "the archive is too large (over 1 GiB uncompressed)"); goto fail_msg; }
         size_t size = 0;
         void *data = mz_zip_reader_extract_to_heap(&zip, i, &size, 0); /* checks the CRC */
         if (!data) {
@@ -82,13 +82,13 @@ fail:
     set_error(error, mz_zip_get_error_string(mz_zip_get_last_error(&zip)));
 fail_msg:
     mz_zip_reader_end(&zip);
-    temen_archive_free(a);
+    nabu_archive_free(a);
     return NULL;
 }
 
-size_t temen_archive_count(const TemenArchive *a) { return a ? a->n : 0; }
+size_t nabu_archive_count(const NabuArchive *a) { return a ? a->n : 0; }
 
-const TemenFile *temen_archive_entry(const TemenArchive *a, size_t index) {
+const NabuFile *nabu_archive_entry(const NabuArchive *a, size_t index) {
     return a && index < a->n ? &a->entries[index] : NULL;
 }
 
@@ -129,14 +129,14 @@ static char *normalize_path(const char *path, char *out) {
     return len ? out : NULL;
 }
 
-TemenArchive *temen_project_read(const void *bytes, size_t len, const char **error) {
-    TemenArchive *a = temen_archive_read(bytes, len, error);
+NabuArchive *nabu_project_read(const void *bytes, size_t len, const char **error) {
+    NabuArchive *a = nabu_archive_read(bytes, len, error);
     if (!a) return NULL;
     a->extras = calloc(a->n ? a->n : 1, sizeof *a->extras);
-    if (!a->extras) { set_error(error, "out of memory"); temen_archive_free(a); return NULL; }
+    if (!a->extras) { set_error(error, "out of memory"); nabu_archive_free(a); return NULL; }
     size_t kept = 0;
     for (size_t i = 0; i < a->n; i++) {
-        TemenFile e = a->entries[i];
+        NabuFile e = a->entries[i];
         const char *base = strrchr(e.name, '/');
         base = base ? base + 1 : e.name;
         if (starts_with(e.name, APP_DATA_DIR)) { a->extras[a->n_extras++] = e; continue; }
@@ -152,7 +152,7 @@ TemenArchive *temen_project_read(const void *bytes, size_t len, const char **err
         while (j < kept && strcmp(a->entries[j].name, name) != 0) j++;
         if (j < kept) { free((void *)a->entries[j].name); free((void *)a->entries[j].data); }
         free((void *)e.name);
-        a->entries[j] = (TemenFile){ name, e.data, e.len };
+        a->entries[j] = (NabuFile){ name, e.data, e.len };
         if (j == kept) kept++;
     }
     a->n = kept;
@@ -161,22 +161,22 @@ TemenArchive *temen_project_read(const void *bytes, size_t len, const char **err
         if (strcmp(a->entries[i].name, ENTRY) == 0) return a;
         if (is_script(a->entries[i].name)) { scripts++; lone = i; }
     }
-    if (scripts != 1) { set_error(error, "the project has no " ENTRY); temen_archive_free(a); return NULL; }
+    if (scripts != 1) { set_error(error, "the project has no " ENTRY); nabu_archive_free(a); return NULL; }
     char *entry = malloc(sizeof ENTRY); /* a single script is the entry whatever it is called */
-    if (!entry) { set_error(error, "out of memory"); temen_archive_free(a); return NULL; }
+    if (!entry) { set_error(error, "out of memory"); nabu_archive_free(a); return NULL; }
     memcpy(entry, ENTRY, sizeof ENTRY);
     free((void *)a->entries[lone].name);
     a->entries[lone].name = entry;
     return a;
 }
 
-size_t temen_archive_extra_count(const TemenArchive *a) { return a ? a->n_extras : 0; }
+size_t nabu_archive_extra_count(const NabuArchive *a) { return a ? a->n_extras : 0; }
 
-const TemenFile *temen_archive_extra(const TemenArchive *a, size_t index) {
+const NabuFile *nabu_archive_extra(const NabuArchive *a, size_t index) {
     return a && index < a->n_extras ? &a->extras[index] : NULL;
 }
 
-void *temen_archive_write(const TemenFile *files, size_t n, int level, size_t *out_len, const char **error) {
+void *nabu_archive_write(const NabuFile *files, size_t n, int level, size_t *out_len, const char **error) {
     set_error(error, NULL);
     if (out_len) *out_len = 0;
     if (level < 0 || level > 9) level = 6;
@@ -200,4 +200,4 @@ fail_msg:
     return NULL;
 }
 
-void temen_buffer_free(void *p) { free(p); }
+void nabu_buffer_free(void *p) { free(p); }

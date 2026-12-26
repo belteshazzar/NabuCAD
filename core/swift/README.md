@@ -1,13 +1,13 @@
-# TemenCAD for Swift
+# NabuCAD for Swift
 
-The TemenCAD modelling core — the lamassu JavaScript engine, Manifold and the TemenCAD API in one C
+The NabuCAD modelling core — the lamassu JavaScript engine, Manifold and the NabuCAD API in one C
 library — as a Swift package for macOS and iOS. A script that builds in the web app builds here too,
 with the same parts, the same messages and the same error lines.
 
 ```swift
-import TemenCAD
+import NabuCAD
 
-let core = try TemenCore()
+let core = try NabuCore()
 let result = core.build(files: [
     "main.js": Data("import { lid } from './lid.js'; return { body: box(40, 20, 30).onPlate(), lid: lid() }".utf8),
     "lid.js": Data("export const lid = () => box(40, 2, 30).translate(0, 25, 0)".utf8),
@@ -33,20 +33,20 @@ fails with "The model needs more memory than a build may use"; `build(files:time
 still running after that many seconds, and `core.stopHandle.stop()` stops one from any thread (a Stop
 button). Either fails with "The build was stopped" at the line the script had reached.
 
-`.temen` projects (plain zips) open and save without a `TemenCore`, with the web app's rules:
+`.temen` projects (plain zips) open and save without a `NabuCore`, with the web app's rules:
 
 ```swift
-let opened = try TemenArchive.readProject(data)   // .files for build(files:), .extras = the .assistant/ entries
-let saved = try TemenArchive.write(opened.files.merging(opened.extras) { file, _ in file })
+let opened = try NabuArchive.readProject(data)   // .files for build(files:), .extras = the .assistant/ entries
+let saved = try NabuArchive.write(opened.files.merging(opened.extras) { file, _ in file })
 ```
 
 Pointing and measuring (the iOS app's Point and Measure) use the core's surface finder, the same words
 as the web app:
 
 ```swift
-let picker = TemenPicker(part)!                                  // once per part mesh
+let picker = NabuPicker(part)!                                  // once per part mesh
 let s = picker.surface(triangle: hit.faceIndex, point: tapped)   // s.label, s.description, s.triangles
-let m = TemenPicker.measure(.init(picker: picker, triangle: t1, point: p1, snapped: false),
+let m = NabuPicker.measure(.init(picker: picker, triangle: t1, point: p1, snapped: false),
                             .init(picker: picker, triangle: t2, point: p2, snapped: true))  // m.distance, m.gap, m.text
 ```
 
@@ -60,13 +60,13 @@ STL and 3MF come from the core too, the same bytes the web app writes:
 
 ```swift
 let printable = result.parts.filter { !$0.ghost && !$0.hidden }
-let stl = try TemenExport.stl(printable)         // one binary solid, Z up
-let threeMF = try TemenExport.threeMF(printable) // named, coloured objects, Z up
+let stl = try NabuExport.stl(printable)         // one binary solid, Z up
+let threeMF = try NabuExport.threeMF(printable) // named, coloured objects, Z up
 ```
 
 ## Building the binary
 
-The C library is shipped to Swift as `TemenCore.xcframework`, built from the CMake project one
+The C library is shipped to Swift as `NabuCore.xcframework`, built from the CMake project one
 level up:
 
 ```sh
@@ -77,14 +77,14 @@ cd core/swift && swift test
 
 It needs Xcode (for the SDKs, `libtool` and `xcodebuild -create-xcframework`) and CMake 3.24 or
 later; the first configure fetches Clipper2. Each slice compiles the core, lamassu, Manifold and
-Clipper2 into static libraries and merges them into one `libTemenCAD.a`; the framework carries
-`temencad.h` with a module map, so the Swift target does `import CTemenCore`. The framework is not
+Clipper2 into static libraries and merges them into one `libNabuCAD.a`; the framework carries
+`nabucad.h` with a module map, so the Swift target does `import CNabuCore`. The framework is not
 committed (see `.gitignore`); build it, or publish it as a release asset and point a
 `binaryTarget(url:checksum:)` at it for consumers of the package.
 
 ## Notes
 
-- A `TemenCore` is single-threaded: use it from one thread or a serial queue. Several instances are
+- A `NabuCore` is single-threaded: use it from one thread or a serial queue. Several instances are
   independent.
 - Each build starts from a clean script state (the engine context is rebuilt), and results are copied
   out, so they stay valid after the next build.

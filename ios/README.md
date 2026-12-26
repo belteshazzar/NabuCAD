@@ -1,7 +1,7 @@
-# TemenCAD for iPhone and iPad
+# NabuCAD for iPhone and iPad
 
-The chat-first TemenCAD app: describe a part in the chat, the assistant writes the model script, the
-TemenCAD core builds it on the device, and a live 3D preview shows the result. On a phone in portrait
+The chat-first NabuCAD app: describe a part in the chat, the assistant writes the model script, the
+NabuCAD core builds it on the device, and a live 3D preview shows the result. On a phone in portrait
 the preview sits above the chat; in landscape and on iPad it sits beside it. ⤢ shows the preview on its
 own. The scripts stay visible and editable (the `</>` button), so the user can always see and change
 what runs.
@@ -9,14 +9,16 @@ what runs.
 ## Build and run
 
 ```sh
-core/swift/build-xcframework.sh          # once (and after core changes): TemenCore.xcframework with the iOS slices
-open ios/TemenCAD.xcodeproj              # scheme TemenCADApp; pick a simulator or your device
+core/swift/build-xcframework.sh          # once (and after core changes): NabuCore.xcframework with the iOS slices
+open ios/NabuCAD.xcodeproj              # scheme NabuCADApp; pick a simulator or your device
 ```
 
-The project uses Xcode 16 synchronized folders: every file under `ios/TemenCAD/` is part of the app,
+The project uses Xcode 16 synchronized folders: every file under `ios/NabuCAD/` is part of the app,
 so adding a Swift file needs no project edit. The core comes in as the local Swift package
-`core/swift` (product `TemenCAD`). For a device, set your team under Signing & Capabilities and change
-the bundle identifier (`com.temencad.app`) to one you own.
+`core/swift` (product `NabuCAD`). For a device, set your team under Signing & Capabilities and change
+the bundle identifier (`com.temencad.app`) to one you own. The `com.temencad` identifiers
+(app, project type, keychain) predate the rename to NabuCAD and stay: a new bundle identifier would be a
+new app to iOS, without the projects and API key of the installed one.
 
 On first launch the app asks for an Anthropic API key (kept in the Keychain on this device; requests go
 straight from the device to api.anthropic.com, billed to the key's account).
@@ -42,16 +44,16 @@ straight from the device to api.anthropic.com, billed to the key's account).
   `com.temencad.project` type). The assistant has `new_project`, `open_project` and `save_project`
   (open and save-as put a card in the chat); its conversation carries on into the project it opens,
   and replies from the earlier project lose their Undo there. Reading and writing is the core's
-  (`TemenArchive` in the Swift package, miniz underneath), with the web app's rules. The
+  (`NabuArchive` in the Swift package, miniz underneath), with the web app's rules. The
   conversation is saved in the file too (format 2, `core/CONVERSATION.md`, packed by the core through
-  `TemenConversation`): opening a file brings back its conversation (from this app or the web app),
+  `NabuConversation`): opening a file brings back its conversation (from this app or the web app),
   with its undo points and attachments, and Save writes this one. Settings can turn that off.
 - Files: the code button opens the project's files, as the web app's file tabs offer them: a script opens
   in the code editor, a font, mesh or image shows its kind, size and the import line
   to paste (with a preview for images); + makes a new script or adds files (asking before replacing one);
   swipe or long-press to rename (the web app's rules: main.js stays, a rename keeps its kind of extension
   and cannot take an existing name), share or remove. Rules in `Model/ProjectFiles.swift`.
-- The code editor is the `TemenEditor` package in `editor/` (iOS and macOS, no TemenCAD code in it):
+- The code editor is the `NabuEditor` package in `editor/` (iOS and macOS, no NabuCAD code in it):
   highlighting of the JavaScript lamassu runs, line numbers, completion of the API with Tab through the
   arguments (the web app's list: `public/api-catalog.json` from `src/api-catalog.js`), the last build's
   errors and warnings marked at their line (tap the marker for the message), syntax errors marked as
@@ -82,7 +84,7 @@ straight from the device to api.anthropic.com, billed to the key's account).
   fillet to refer to it ("make this thicker"); it is highlighted in a colour with its number and goes in
   the composer as a chip; tap it again (or remove the chip) to drop it. Measure: tap two points (corners
   within 12 pt snap); the panel shows the distance, |Δx| |Δy| |Δz|, the gap between parallel faces, and
-  Add to message. The surface finding and every word sent are the core's (`TemenPicker`), the same as the
+  Add to message. The surface finding and every word sent are the core's (`NabuPicker`), the same as the
   web app's; the message carries a snapshot of the view with the picks highlighted, as on the web.
 - Plate, Parts and console: the cube menu has Reset view (the plate filling the view when one is shown, else
   the model, as on the web), the views, Wireframe, Render views… (the web dialog: views, a section, the size of
@@ -94,10 +96,10 @@ straight from the device to api.anthropic.com, billed to the key's account).
   their lines, log lines, and Copy. The assistant gets the same state with each message in an `<app>`
   block (the plate and whether the model fits, wireframe, each part's display), as the web assistant does.
 - STL and 3MF: the share button on the 3D view, Share STL… / Share 3MF… in the ⋯ menu, and STL / 3MF
-  buttons under the latest reply. The core writes the files (`TemenExport`, the same bytes as the web
+  buttons under the latest reply. The core writes the files (`NabuExport`, the same bytes as the web
   app) from the visible, non-ghost parts, and the system share sheet sends them on: a slicer app,
   AirDrop to a Mac, Save to Files.
-- `Model/ModelBuilder.swift` builds on the native core (`TemenCore` in an actor: it is single-threaded) and
+- `Model/ModelBuilder.swift` builds on the native core (`NabuCore` in an actor: it is single-threaded) and
   makes the build report the assistant reads, in the same shape as the web app's.
 - `Agent/AnthropicClient.swift` the Messages API over HTTP with server-sent events (there is no official
   Swift SDK). The message is rebuilt from the stream with every block kept as JSON, so thinking blocks and
@@ -128,20 +130,20 @@ Debug builds read three launch arguments, so the app can be driven against a sta
 
 ```sh
 xcrun simctl launch booted com.temencad.app \
-  -TemenAPIBase http://127.0.0.1:8787 -TemenAPIKey sk-test -TemenAutoPrompt "make a plate with a hole"
+  -NabuAPIBase http://127.0.0.1:8787 -NabuAPIKey sk-test -NabuAutoPrompt "make a plate with a hole"
 ```
 
-`-TemenAPIBase` points the client at another server, `-TemenAPIKey` supplies a key, and
-`-TemenAutoPrompt` sends a message at launch; `-TemenOpen /path/a.temen` opens a project and
-`-TemenSaveTo /path/b.temen` saves it, without the system file sheets (the simulator can read and write
-the Mac's paths); `-TemenShare stl` (or `3mf`) exports and opens the share sheet; `-TemenAttach "/a/photo.jpg|/b/drawing.pdf|/c/bolt.stl"` attaches
-those files to the next message as if picked in the chat; `-TemenAddFiles "/a/font.ttf"` answers the assistant's add_files with those files (`none` cancels); `-TemenRequestURL /path/c.temen` answers open_project (opens it) or save_project's Save as (writes there); `-TemenThen "undo,putback,undoagain,changes"` runs those steps once the turn is over (also `point`, `measure`, `tap:0.5:0.6` at fractions of the view,
+`-NabuAPIBase` points the client at another server, `-NabuAPIKey` supplies a key, and
+`-NabuAutoPrompt` sends a message at launch; `-NabuOpen /path/a.temen` opens a project and
+`-NabuSaveTo /path/b.temen` saves it, without the system file sheets (the simulator can read and write
+the Mac's paths); `-NabuShare stl` (or `3mf`) exports and opens the share sheet; `-NabuAttach "/a/photo.jpg|/b/drawing.pdf|/c/bolt.stl"` attaches
+those files to the next message as if picked in the chat; `-NabuAddFiles "/a/font.ttf"` answers the assistant's add_files with those files (`none` cancels); `-NabuRequestURL /path/c.temen` answers open_project (opens it) or save_project's Save as (writes there); `-NabuThen "undo,putback,undoagain,changes"` runs those steps once the turn is over (also `point`, `measure`, `tap:0.5:0.6` at fractions of the view,
 `addmeasure`, `send`, and for projects `new`, `save`, `saveforce`, `close`, `switch:n`, `open:/path`, `edit:<main.js>`,
 `touch:/path` to date a file as changed elsewhere; for files `files`, `fileopen:name`, `newscript:name`,
 `renamefile:a.js>b.js`, `removefile:name`, `addfile:/path`; in the open editor `cursor:text` puts the
 cursor after that text, `type:text` types it through the keyboard path, ⏎ for Return, ⇥ for Tab and ‚ for
-a comma, `editbuild` presses Build, `wait:seconds`). `-TemenSettings ""` opens Settings at launch,
-`-TemenSettings licenses` the licences list and `-TemenSettings licenses/Manifold` one component.
+a comma, `editbuild` presses Build, `wait:seconds`). `-NabuSettings ""` opens Settings at launch,
+`-NabuSettings licenses` the licences list and `-NabuSettings licenses/Manifold` one component.
 None of them exist in release builds.
 
 ## Not yet

@@ -228,7 +228,7 @@ export function describeSurface(part, s, point) {
 /**
  * A measurement between two picked points, each { point: [x, y, z], snapped, part, surface }:
  * { d, delta: [|dx|, |dy|, |dz|], gap (parallel flat faces, else null), label, text }.
- * The core's temen_pick_measure gives the same words.
+ * The core's nabu_pick_measure gives the same words.
  */
 export function measureBetween(a, b) {
   const dx = a.point[0] - b.point[0], dy = a.point[1] - b.point[1], dz = a.point[2] - b.point[2];

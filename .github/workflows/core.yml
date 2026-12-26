@@ -1,9 +1,9 @@
 name: Core on every platform
 
-# The TemenCAD core (lamassu-js + Manifold + the API) built and tested on each target it ships for:
-#   native Linux and macOS (CMake, the temencore CLI over every test script and the demo)
+# The NabuCAD core (lamassu-js + Manifold + the API) built and tested on each target it ships for:
+#   native Linux and macOS (CMake, the nabucore CLI over every test script and the demo)
 #   WebAssembly (Emscripten; the smoke test and the old-runner-vs-core differential test)
-#   Apple (TemenCore.xcframework for macOS, iOS and the simulator; the Swift package tests; the editor package; the iOS app builds)
+#   Apple (NabuCore.xcframework for macOS, iOS and the simulator; the Swift package tests; the editor package; the iOS app builds)
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
           cmake -S core -B build/native -DCMAKE_BUILD_TYPE=Release
           cmake --build build/native -j4
       - name: Version
-        run: build/native/temencore --version
+        run: build/native/nabucore --version
       - name: Every test script and the demo through the CLI
         run: core/test/run-native.sh
 
@@ -59,9 +59,9 @@ jobs:
           cmake -S core -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/native -j4
       - name: Version
-        run: build/native/temencore.exe --version
+        run: build/native/nabucore.exe --version
       - name: Every test script and the demo through the CLI
-        run: core/test/run-native.sh build/native/temencore.exe
+        run: core/test/run-native.sh build/native/nabucore.exe
 
   wasm:
     name: wasm (Emscripten) + parity with the JavaScript runner
@@ -89,12 +89,12 @@ jobs:
       - name: STL and 3MF from the native core match the web app's, byte for byte
         run: |
           cmake -S core -B build/native -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/native -j4 --target temencore-cli
-          npm run core:export -- build/native/temencore
+          cmake --build build/native -j4 --target nabucore-cli
+          npm run core:export -- build/native/nabucore
       - name: Pointing and measuring in the native core match the web app's, word for word
-        run: npm run core:pick -- build/native/temencore
+        run: npm run core:pick -- build/native/nabucore
       - name: The render sheet from the native core matches the web app's, pixel for pixel
-        run: npm run core:render -- build/native/temencore
+        run: npm run core:render -- build/native/nabucore
       - name: The site
         run: npm run build
 
@@ -110,28 +110,28 @@ jobs:
           xcodebuild -version
           swift --version
           cmake --version
-      - name: Build TemenCore.xcframework (macOS, iOS, simulator)
+      - name: Build NabuCore.xcframework (macOS, iOS, simulator)
         run: core/swift/build-xcframework.sh
       - name: Slices
         run: |
-          ls core/swift/TemenCore.xcframework
-          lipo -info core/swift/TemenCore.xcframework/*/libTemenCAD.a
+          ls core/swift/NabuCore.xcframework
+          lipo -info core/swift/NabuCore.xcframework/*/libNabuCAD.a
       - name: Swift tests
         working-directory: core/swift
         run: swift test
       - name: The editor package (unit tests; the macOS editor driven offscreen; the iOS build)
         working-directory: editor
         run: |
-          xcodebuild test -scheme TemenEditor-Package -destination 'platform=macOS' -quiet
-          swift build && .build/debug/TemenEditorDemo "$RUNNER_TEMP"
-          xcodebuild -scheme TemenEditor -destination 'generic/platform=iOS Simulator' build -quiet
+          xcodebuild test -scheme NabuEditor-Package -destination 'platform=macOS' -quiet
+          swift build && .build/debug/NabuEditorDemo "$RUNNER_TEMP"
+          xcodebuild -scheme NabuEditor -destination 'generic/platform=iOS Simulator' build -quiet
       - name: iOS app (simulator and device, unsigned)
         working-directory: ios
         run: |
-          xcodebuild -project TemenCAD.xcodeproj -scheme TemenCADApp -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
-          xcodebuild -project TemenCAD.xcodeproj -scheme TemenCADApp -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO build -quiet
+          xcodebuild -project NabuCAD.xcodeproj -scheme NabuCADApp -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
+          xcodebuild -project NabuCAD.xcodeproj -scheme NabuCADApp -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO build -quiet
       - uses: actions/upload-artifact@v4
         with:
-          name: TemenCore.xcframework
-          path: core/swift/TemenCore.xcframework
+          name: NabuCore.xcframework
+          path: core/swift/NabuCore.xcframework
           if-no-files-found: error

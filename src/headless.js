@@ -1,7 +1,7 @@
 /**
  * Build projects in Node without a browser: used by the command-line tool and by the catalogue's CI.
  *   const { meshes, tris, ms, annotations, profile } = await buildProject(project, { onLog, onWarn });
- * Runs on the TemenCAD core (core/wasm), started once per process; fonts are built into it.
+ * Runs on the NabuCAD core (core/wasm), started once per process; fonts are built into it.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -48,8 +48,8 @@ function buildInWorker(files, post, timeout, memoryLimit) {
       else post(m);
     };
     const lost = (message) => { done(); if (worker === w) worker = null; reject(new ScriptError(message, [])); };
-    const onError = (err) => lost(`The TemenCAD core failed: ${err?.message ?? err}`);
-    const onExit = (code) => lost(`The TemenCAD core stopped unexpectedly (exit code ${code})`);
+    const onError = (err) => lost(`The NabuCAD core failed: ${err?.message ?? err}`);
+    const onExit = (code) => lost(`The NabuCAD core stopped unexpectedly (exit code ${code})`);
     const timer = setTimeout(() => {
       done();
       if (worker === w) worker = null;

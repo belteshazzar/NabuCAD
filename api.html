@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TemenCAD API reference</title>
-    <meta name="description" content="The TemenCAD scripting API: primitives, sketches, transforms, booleans, arrays, screw helpers, projects and imports." />
+    <title>NabuCAD API reference</title>
+    <meta name="description" content="The NabuCAD scripting API: primitives, sketches, transforms, booleans, arrays, screw helpers, projects and imports." />
     <link rel="stylesheet" href="/src/api.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
@@ -12,20 +12,20 @@
   </head>
   <body class="api-page">
     <header class="nav">
-      <a class="brand" href="https://belteshazzar.github.io/TemenCAD-web/">
+      <a class="brand" href="https://belteshazzar.github.io/NabuCAD-web/">
         <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b6fcf"/><path d="M8 11h16M16 11v12" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>
-        <span>TemenCAD</span><span class="crumb">API reference</span>
+        <span>NabuCAD</span><span class="crumb">API reference</span>
       </a>
       <nav>
-        <a href="https://belteshazzar.github.io/TemenCAD-catalog/" target="_blank" rel="noopener">Catalogue</a>
-        <a href="https://github.com/belteshazzar/TemenCAD" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://belteshazzar.github.io/NabuCAD-catalog/" target="_blank" rel="noopener">Catalogue</a>
+        <a href="https://github.com/belteshazzar/NabuCAD" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <a class="btn primary" href="./">Open the app</a>
     </header>
     <div class="layout">
       <aside class="toc" aria-label="Sections"><div class="toc-title">On this page</div><ol id="toc"></ol></aside>
     <main class="api">
-<h2>TemenCAD API</h2>
+<h2>NabuCAD API</h2>
       <p class="lead">Your script is JavaScript (a strict subset; see <em>Script language</em> at the end). Return a shape (or an array of shapes), or call <code>show(shape)</code>. Units are millimetres, Y is up, the build plate is y&nbsp;=&nbsp;0. Every operation returns a new shape; nothing is mutated. Arguments are checked: a misspelt option, an argument of the wrong kind or a value out of range stops the build with an error that names the function and says what it takes.</p>
       <h3>3D primitives</h3>
       <pre>box(w, h, d)                                      // box centred on the origin; box(10) is a cube
@@ -198,7 +198,7 @@ s.engrave(sketch | 'text', face | anchor, opts)   // cut it in by depth
 // Laid on the face so it reads from outside: top as a drawing seen from above; front, back, left and right upright with
 // x to the viewer's right; bottom seen from below. Centred on the face (or on at: [u, v]) unless center is false;
 // angle turns it in the plane. A string becomes text(str, { size (6), font, align: 'center' }).
-// box(40, 20, 30).onPlate().emboss('TEMEN', s.face('front'), { depth: 1, size: 7 }).engrave('v2', s.face('top'), { depth: 0.6 })</pre>
+// box(40, 20, 30).onPlate().emboss('NABU', s.face('front'), { depth: 1, size: 7 }).engrave('v2', s.face('top'), { depth: 0.6 })</pre>
       <h3>Placement by named features</h3>
       <pre>s.face('top' | 'bottom' | 'front' | 'back' | 'left' | 'right')  // a face of the bounding box: { center, normal, min, max, size, u, v }
 face.point([u, v]) / face.point({ x, y, z })      // a point on the face: [u, v] along its in-plane axes (top: x, z; front: x, y; right: z, y)
@@ -311,7 +311,7 @@ overlap(a, b) / a.overlap(b)                      // the shared volume as a Shap
       <h3>Annotations on renders</h3>
       <pre>dimension(a, b, { label, offset })               // a measured line between points, faces, anchors or shape centres; returns the length in mm
 mark(point, text)                                 // a dot with a label; point is [x, y, z], a face, an anchor or a shape
-// Drawn over the rendered views (Menu → Render views…, the assistant's render_views, temencad --png) and listed in --report.
+// Drawn over the rendered views (Menu → Render views…, the assistant's render_views, nabucad --png) and listed in --report.
 // Never geometry. label defaults to the length; offset: [dx, dy, dz] moves the line clear of the part.
 // dimension(plate.face('left'), plate.face('right'), { offset: [0, 0, 20] }); mark(lens.face('top'), 'lens');</pre>
       <h3>Printability</h3>
@@ -339,7 +339,7 @@ log(...values)                                    // print to the console
 Math.*                                            // the usual JavaScript maths
 rad(degrees)                                      // degrees to radians</pre>
       <h3>Script language</h3>
-      <p>Scripts are strict-mode ES modules in a JavaScript subset that every TemenCAD host runs (browser, command line, phone). Stay within it:</p>
+      <p>Scripts are strict-mode ES modules in a JavaScript subset that every NabuCAD host runs (browser, command line, phone). Stay within it:</p>
       <pre>// Use: let / const, functions and arrows (default and rest parameters), closures,
 //      object and array literals, destructuring (with ...rest), spread, template literals,
 //      if / for / for...of / while / do / switch, try / catch / finally, regular expressions,
@@ -355,7 +355,7 @@ rad(degrees)                                      // degrees to radians</pre>
       <p class="muted">Units are millimetres, Y is up, the build plate is y = 0. Every operation returns a new shape; nothing is mutated.</p>
     </main>
     </div>
-    <footer class="foot">TemenCAD is open source under the BSD 2-Clause license. <a href="https://belteshazzar.github.io/TemenCAD-web/">Product page</a> · <a href="https://github.com/belteshazzar/TemenCAD">Source</a></footer>
+    <footer class="foot">NabuCAD is open source under the BSD 2-Clause license. <a href="https://belteshazzar.github.io/NabuCAD-web/">Product page</a> · <a href="https://github.com/belteshazzar/NabuCAD">Source</a></footer>
     <script type="module" src="/src/api.js"></script>
   </body>
 </html>

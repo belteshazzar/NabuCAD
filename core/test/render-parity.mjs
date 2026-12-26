@@ -1,11 +1,11 @@
 /**
  * The core's render sheet (core/src/render.c) against the web app's (src/render.js), pixel for pixel:
  * every test script, the image and SVG projects and the demo are rendered by the native tool
- * (temencore --png) and by the JavaScript command line (temencad --png) with the same views, size,
+ * (nabucore --png) and by the JavaScript command line (nabucad --png) with the same views, size,
  * labels and section, both PNGs decoded and every pixel compared (the two zlib encoders differ, the
  * pixels must not).
  *
- *   node core/test/render-parity.mjs [path/to/temencore]
+ *   node core/test/render-parity.mjs [path/to/nabucore]
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -15,8 +15,8 @@ import { unzlibSync } from 'fflate';
 import { DEFAULT_SCRIPT } from '../../src/default-script.js';
 
 const root = resolve(import.meta.dirname, '../..');
-const bin = resolve(process.argv[2] ?? join(root, 'build/native/temencore'));
-const dir = mkdtempSync(join(tmpdir(), 'temen-render-'));
+const bin = resolve(process.argv[2] ?? join(root, 'build/native/nabucore'));
+const dir = mkdtempSync(join(tmpdir(), 'nabu-render-'));
 const demo = join(dir, 'demo.js');
 writeFileSync(demo, DEFAULT_SCRIPT);
 
@@ -59,7 +59,7 @@ for (const [input, opts] of cases) {
   const c = join(dir, 'c.png'), j = join(dir, 'j.png');
   const size = ['--size', '480x360'];
   execFileSync(bin, [input, '--png', c, ...size, ...opts], { stdio: 'pipe' });
-  execFileSync(process.execPath, [join(root, 'bin/temencad.mjs'), jsInput, '-o', join(dir, 'j.stl'), '--png', j, ...size, ...opts], { stdio: 'pipe' });
+  execFileSync(process.execPath, [join(root, 'bin/nabucad.mjs'), jsInput, '-o', join(dir, 'j.stl'), '--png', j, ...size, ...opts], { stdio: 'pipe' });
   const a = decode(readFileSync(c)), b = decode(readFileSync(j));
   let diff = 0, first = -1;
   if (a.width !== b.width || a.height !== b.height) diff = -1;

@@ -1,7 +1,7 @@
 /* A JSON tree that round-trips: object key order is kept and numbers keep the text they were written
  * with, so a document read and written back changes only what was edited. Used by conversation.c. */
-#ifndef TEMEN_JSON_H
-#define TEMEN_JSON_H
+#ifndef NABU_JSON_H
+#define NABU_JSON_H
 #include <stddef.h>
 
 typedef enum { JN_NULL, JN_FALSE, JN_TRUE, JN_NUM, JN_STR, JN_ARR, JN_OBJ } JNKind;

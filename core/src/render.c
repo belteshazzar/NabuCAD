@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "temencad.h"
+#include "nabucad.h"
 #include "miniz/miniz.h"
 
 double js_k_sin(double x);
@@ -123,7 +123,7 @@ static const double BG[3] = { 247, 246, 242 }, GRID[3] = { 214, 211, 203 }, INK[
 static const double NOTE[3] = { 36, 72, 140 }, GREY[3] = { 110, 110, 110 };
 static const double AXC[3][3] = { { 220, 70, 60 }, { 60, 170, 90 }, { 50, 110, 220 } };
 
-typedef struct { int W, H; float *rgb, *depth; TemenCore *core; } Canvas;
+typedef struct { int W, H; float *rgb, *depth; NabuCore *core; } Canvas;
 
 static void blend(Canvas *cv, double xd, double yd, const double *col, double alpha) {
     if (isnan(xd) || isnan(yd)) return; /* JS indexes the Float32Array with NaN: a no-op */
@@ -167,7 +167,7 @@ static void fill_rect(Canvas *cv, double x0, double y0, double x1, double y1, co
 }
 /* outlines from the core, as the web asks for them */
 static int outlines(Canvas *cv, const char *str, double size, const char *font, int align, int curve, JVal *out) {
-    const char *json = temen_text_outlines(cv->core, str, font, size, align, 0, 1, curve);
+    const char *json = nabu_text_outlines(cv->core, str, font, size, align, 0, 1, curve);
     if (!json) return 0;
     jparse(json, out);
     return 1;
@@ -214,7 +214,7 @@ static const View VIEWS[] = {
     { "left", { -1, 0, 0 }, { 0, 1, 0 }, 2, "left" },
 };
 
-typedef struct { const TemenPart *p; double rgb[3]; } Mesh;
+typedef struct { const NabuPart *p; double rgb[3]; } Mesh;
 
 static void mesh_bounds(Mesh *const *ms, size_t n, double *mn, double *mx) {
     for (int k = 0; k < 3; k++) { mn[k] = INFINITY; mx[k] = -INFINITY; }
@@ -418,7 +418,7 @@ static void draw_view(Canvas *cv, double rx, double ry, double rw, double rh, Me
         double used[40][2];
         size_t nu = 0, nl = 0;
         for (size_t i = 0; i < ns && nl < 40; i++) {
-            const TemenPart *p = solid[i]->p;
+            const NabuPart *p = solid[i]->p;
             if (!p->name || !p->name[0] || !p->named) continue;
             nl++;
             double mn[3], mx[3];
@@ -446,10 +446,10 @@ static void part_rgb(const char *c, double *rgb) {
     rgb[0] = (v >> 16) & 255; rgb[1] = (v >> 8) & 255; rgb[2] = v & 255;
 }
 
-void *temen_render_views(TemenCore *core, const TemenPart *parts, size_t n_parts, const TemenRenderOptions *opts, size_t *out_len, const char **error) {
+void *nabu_render_views(NabuCore *core, const NabuPart *parts, size_t n_parts, const NabuRenderOptions *opts, size_t *out_len, const char **error) {
     if (out_len) *out_len = 0;
     if (error) *error = NULL;
-    TemenRenderOptions o = { 0 };
+    NabuRenderOptions o = { 0 };
     if (opts) o = *opts;
     int width = o.width > 0 ? o.width : 480, height = o.height > 0 ? o.height : 360, S = o.supersample > 0 ? o.supersample : 2;
     /* the views, in the order given, unknown names skipped */
@@ -464,14 +464,14 @@ void *temen_render_views(TemenCore *core, const TemenPart *parts, size_t n_parts
     }
     if (!nv) { if (error) *error = "views must be some of iso, top, bottom, front, back, left, right"; return NULL; }
     /* a section cuts every part first (render.js sectionMeshes); a part with nothing left goes */
-    TemenPart *cut = calloc(n_parts + 1, sizeof *cut);
+    NabuPart *cut = calloc(n_parts + 1, sizeof *cut);
     float **owned_p = calloc(n_parts + 1, sizeof *owned_p);
     uint32_t **owned_i = calloc(n_parts + 1, sizeof *owned_i);
     size_t n = 0;
     for (size_t i = 0; i < n_parts; i++) {
         if (o.section_axis < 0 || o.section_axis > 2 || !o.has_section) { cut[n++] = parts[i]; continue; }
-        TemenPart out;
-        int st = temen_cut_mesh(core, parts[i].positions, parts[i].n_verts, parts[i].indices, parts[i].n_tris, o.section_axis, o.section_value, &out);
+        NabuPart out;
+        int st = nabu_cut_mesh(core, parts[i].positions, parts[i].n_verts, parts[i].indices, parts[i].n_tris, o.section_axis, o.section_value, &out);
         if (st == 1) continue;
         if (st != 0) { if (error) *error = "mesh could not be cut"; goto fail; }
         cut[n] = parts[i];
@@ -520,7 +520,7 @@ void *temen_render_views(TemenCore *core, const TemenPart *parts, size_t n_parts
         free(owned_p); free(owned_i); free(cut);
         if (!png) { if (error) *error = "the PNG could not be written"; return NULL; }
         if (out_len) *out_len = len;
-        return png; /* miniz allocates with malloc: temen_buffer_free releases it */
+        return png; /* miniz allocates with malloc: nabu_buffer_free releases it */
     }
 fail:
     for (size_t i = 0; i < n_parts; i++) { free(owned_p[i]); free(owned_i[i]); }

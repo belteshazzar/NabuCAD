@@ -6,7 +6,7 @@
  * The two builds must also make the same meshes. When they do not (a core parity failure, not a writer
  * one), the native STL is re-encoded with the JavaScript writer to say which it is.
  *
- *   node core/test/export-parity.mjs [path/to/temencore]
+ *   node core/test/export-parity.mjs [path/to/nabucore]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
@@ -17,8 +17,8 @@ import { buildSTL } from '../../src/export.js';
 import { DEFAULT_SCRIPT } from '../../src/default-script.js';
 
 const root = resolve(import.meta.dirname, '../..');
-const bin = resolve(process.argv[2] ?? join(root, 'build/native/temencore'));
-const dir = mkdtempSync(join(tmpdir(), 'temen-export-'));
+const bin = resolve(process.argv[2] ?? join(root, 'build/native/nabucore'));
+const dir = mkdtempSync(join(tmpdir(), 'nabu-export-'));
 const demo = join(dir, 'demo.js');
 writeFileSync(demo, DEFAULT_SCRIPT);
 const inputs = [
@@ -50,7 +50,7 @@ for (const input of inputs) {
     const native = join(dir, `n.${ext}`), js = join(dir, `j.${ext}`);
     try {
       execFileSync(bin, [input, '-o', native], { stdio: 'pipe' });
-      execFileSync(process.execPath, [join(root, 'bin/temencad.mjs'), jsInput, '-o', js], { stdio: 'pipe' });
+      execFileSync(process.execPath, [join(root, 'bin/nabucad.mjs'), jsInput, '-o', js], { stdio: 'pipe' });
     } catch (e) { console.log(`FAIL ${basename(input)} .${ext}: ${String(e.stderr || e.message).trim().split('\n').pop()}`); failed++; continue; }
     const a = readFileSync(native), b = readFileSync(js);
     let diff = null;

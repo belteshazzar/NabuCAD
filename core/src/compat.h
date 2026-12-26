@@ -3,8 +3,8 @@
  * Windows spelling where that differs. Everything else is standard C; Manifold is
  * portable C++17 and lamassu already builds on Windows.
  */
-#ifndef TEMEN_COMPAT_H
-#define TEMEN_COMPAT_H
+#ifndef NABU_COMPAT_H
+#define NABU_COMPAT_H
 
 #include <stddef.h>
 #include <string.h>
@@ -17,7 +17,7 @@
 #endif
 
 /* strtok_r: strtok_s on Windows has the same contract */
-static inline char *temen_strtok_r(char *s, const char *delim, char **save) {
+static inline char *nabu_strtok_r(char *s, const char *delim, char **save) {
 #ifdef _WIN32
     return strtok_s(s, delim, save);
 #else
@@ -26,14 +26,14 @@ static inline char *temen_strtok_r(char *s, const char *delim, char **save) {
 }
 
 /* case-insensitive compares: _stricmp/_strnicmp on Windows */
-static inline int temen_strcasecmp(const char *a, const char *b) {
+static inline int nabu_strcasecmp(const char *a, const char *b) {
 #ifdef _WIN32
     return _stricmp(a, b);
 #else
     return strcasecmp(a, b);
 #endif
 }
-static inline int temen_strncasecmp(const char *a, const char *b, size_t n) {
+static inline int nabu_strncasecmp(const char *a, const char *b, size_t n) {
 #ifdef _WIN32
     return _strnicmp(a, b, n);
 #else
@@ -42,7 +42,7 @@ static inline int temen_strncasecmp(const char *a, const char *b, size_t n) {
 }
 
 /* memmem is a GNU/BSD extension; this is the plain version */
-static inline const char *temen_memmem(const char *hay, size_t hay_len, const char *needle, size_t needle_len) {
+static inline const char *nabu_memmem(const char *hay, size_t hay_len, const char *needle, size_t needle_len) {
     if (needle_len == 0) return hay;
     if (hay_len < needle_len) return NULL;
     for (size_t i = 0; i + needle_len <= hay_len; i++)
@@ -51,7 +51,7 @@ static inline const char *temen_memmem(const char *hay, size_t hay_len, const ch
 }
 
 /* a monotonic clock in milliseconds */
-static inline double temen_now_ms(void) {
+static inline double nabu_now_ms(void) {
 #ifdef _WIN32
     LARGE_INTEGER f, c;
     QueryPerformanceFrequency(&f);

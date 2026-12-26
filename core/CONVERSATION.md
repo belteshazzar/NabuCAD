@@ -4,8 +4,8 @@ A `.temen` project can carry the assistant conversation that made it, so the web
 app and anything else built on the core can open a project and carry on: the transcript, the model's
 messages (so the assistant has its history), the undo points and the attachments.
 
-The core reads and writes it (`core/src/conversation.c`, `temen_conversation_pack` and
-`temen_conversation_unpack` in `temencad.h`); each app maps its own chat state to the JSON below and
+The core reads and writes it (`core/src/conversation.c`, `nabu_conversation_pack` and
+`nabu_conversation_unpack` in `nabucad.h`); each app maps its own chat state to the JSON below and
 back. Earlier formats are not read.
 
 ## In the archive
@@ -28,7 +28,7 @@ Binary content appears in two ways, and the core converts between the app's form
   In the archive `data` becomes `"$blob": "<sha256>"`; reading restores `data`. Used for API messages and
   for the images in transcript entries, which apps hold in memory anyway.
 - **By reference**: `{"$blob": "<key>"}`, optionally with `media_type`. When packing, the key is any id the
-  app likes and the bytes are passed alongside (`TemenBlob`); the archive uses the SHA-256. Reading leaves
+  app likes and the bytes are passed alongside (`NabuBlob`); the archive uses the SHA-256. Reading leaves
   the reference with its SHA-256 key and hands back the bytes. Used for checkpoint files and attachments,
   which are large, repeat across checkpoints and live in each app's own blob store.
 
@@ -39,7 +39,7 @@ Any object with a string `$blob` is a reference; nothing else is.
 ```json
 {
   "format": 2,
-  "app": "TemenCAD web",
+  "app": "NabuCAD web",
   "entries": [],
   "messages": [],
   "notes": [],
@@ -49,7 +49,7 @@ Any object with a string `$blob` is a reference; nothing else is.
 ```
 
 - `format` (required): 2.
-- `app`: what wrote it, for diagnostics ("TemenCAD web", "TemenCAD for iPhone and iPad").
+- `app`: what wrote it, for diagnostics ("NabuCAD web", "NabuCAD for iPhone and iPad").
 - `entries` (required): the transcript as the user sees it, oldest first (below).
 - `messages` (required): the Messages API conversation exactly as sent (user and assistant turns, tool
   use and results, thinking blocks with their signatures), with base64 sources as above.

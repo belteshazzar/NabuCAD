@@ -1,4 +1,4 @@
-// TemenCAD modelling API for the lamassu runtime.
+// NabuCAD modelling API for the lamassu runtime.
 //
 // Runs inside the engine before the user's script, in the same JavaScript subset
 // scripts are held to: no classes (Shape is a constructor function), no getters,
@@ -2350,12 +2350,12 @@ function lithophane(img, opts) {
   return upright ? s.rotate(90, 0, 0).translate(0, d / 2 + border, 0) : s;
 }
 /** `import photo from './photo.png'` evaluates to this. */
-function __temenImage(name) {
+function __nabuImage(name) {
   const d = cad.decodeImage(name);
   return new GrayImage(d.width, d.height, d.gray);
 }
 /** `import part from './part.stl'` evaluates to this: the mesh as a Shape, Z-up converted to Y-up. */
-function __temenMesh(name) {
+function __nabuMesh(name) {
   const m = cad.parseSTL(name);
   if (!m.triangles.length) throw new Error(`${name}: the mesh has no triangles`);
   return new Shape(manifoldFromTriangles(name, m.positions, m.triangles));
@@ -2665,8 +2665,8 @@ function svgPath(d, opts) {
 }
 
 /** `import logo from './logo.svg'` evaluates to this; `import { markup } from './logo.svg'` is the file's text. */
-function __temenText(name) { return cad.readText(name); }
-function __temenSvg(name, markup) {
+function __nabuText(name) { return cad.readText(name); }
+function __nabuSvg(name, markup) {
   try { return svgSketch(markup, {}, name); } catch (e) { e.message = `${name}: ${e.message}`; throw e; }
 }
 
@@ -2985,7 +2985,7 @@ function dxfCross(source, opts) {
 }
 
 /** `import part from './part.dxf'` evaluates to this; `import { source } from './part.dxf'` is the file's text. */
-function __temenDxf(name, source) {
+function __nabuDxf(name, source) {
   try { return dxfSketch(source, {}, name); } catch (e) { e.message = `${name}: ${e.message}`; throw e; }
 }
 
@@ -3822,7 +3822,7 @@ export const api = {
   SCREWS, screw, screwHole, nutPocket, heatInsert, hole,
   gear, gear2d, gearPair, gearDistance, rack, ringGear, ringAddendum, planetary, thread, split,
   Path, path, line, arc, helix, bezier, sweep, polyhedron, loft, fillet, chamfer, sharpEdges,
-  GrayImage, heightmap, lithophane, __temenImage, __temenMesh, svg, svgPath, __temenText, __temenSvg, dxf, dxfDim, dxfCross, __temenDxf,
+  GrayImage, heightmap, lithophane, __nabuImage, __nabuMesh, svg, svgPath, __nabuText, __nabuSvg, dxf, dxfDim, dxfCross, __nabuDxf,
   overhangs, unsupported, minWallThickness, printability,
   minkowski, shell, roof,
   Face, distance, rectPattern, gridPattern, intersects, interference, overlap, clearance, dimension, mark,

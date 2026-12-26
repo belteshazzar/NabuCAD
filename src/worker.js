@@ -1,9 +1,9 @@
 /**
- * Model-building worker. Starts the TemenCAD core (lamassu + Manifold, one wasm module), then builds
+ * Model-building worker. Starts the NabuCAD core (lamassu + Manifold, one wasm module), then builds
  * projects sent as { type: 'run', id, files } and posts back mesh buffers (transferred, not copied).
  * Renders ({ type: 'render' }) draw the labelled view sheet from meshes the main thread already has.
  */
-import coreWasmUrl from '../core/wasm/dist/temencore.wasm?url';
+import coreWasmUrl from '../core/wasm/dist/nabucore.wasm?url';
 import { initCore, runScriptCore, coreRuntime } from './core-runner.js';
 import { renderViews, sectionMeshes } from './render.js';
 
@@ -19,8 +19,8 @@ initCore({ locateFile: () => coreWasmUrl })
     for (const msg of queue.splice(0)) handle(msg);
   })
   .catch((err) => {
-    for (const msg of queue.splice(0)) self.postMessage({ type: 'error', id: msg.id, message: `The TemenCAD core failed to load: ${err?.message ?? err}` });
-    self.onmessage = (e) => self.postMessage({ type: 'error', id: e.data.id, message: `The TemenCAD core failed to load: ${err?.message ?? err}` });
+    for (const msg of queue.splice(0)) self.postMessage({ type: 'error', id: msg.id, message: `The NabuCAD core failed to load: ${err?.message ?? err}` });
+    self.onmessage = (e) => self.postMessage({ type: 'error', id: e.data.id, message: `The NabuCAD core failed to load: ${err?.message ?? err}` });
   });
 
 async function handle({ type, id, files, meshes, options, json, blobs, entries }) {

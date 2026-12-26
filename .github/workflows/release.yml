@@ -2,7 +2,7 @@ name: Release the package
 
 # A tag v<version> builds the wasm core, packs the npm tarball with it inside, proves the tarball works when installed,
 # and attaches it to a GitHub release. Projects depend on that file:
-#   "temencad": "https://github.com/belteshazzar/TemenCAD/releases/download/v0.3.2/temencad-0.3.2.tgz"
+#   "nabucad": "https://github.com/belteshazzar/NabuCAD/releases/download/v<version>/nabucad-<version>.tgz"
 on:
   push:
     tags: ['v*']
@@ -40,4 +40,4 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/temencad-*.tgz --verify-tag --generate-notes --title "TemenCAD ${GITHUB_REF_NAME#v}"
+        run: gh release create "$GITHUB_REF_NAME" release/nabucad-*.tgz --verify-tag --generate-notes --title "NabuCAD ${GITHUB_REF_NAME#v}"

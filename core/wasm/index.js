@@ -1,5 +1,5 @@
 /**
- * JavaScript wrapper around the TemenCAD core WebAssembly module.
+ * JavaScript wrapper around the NabuCAD core WebAssembly module.
  *
  *   import { createRuntime } from './index.js';
  *   const rt = await createRuntime();
@@ -10,16 +10,16 @@
  * `files` maps project paths to strings (scripts) or Uint8Array / ArrayBuffer (binary assets).
  * The same shape of result the browser worker produces today, so the app can swap runtimes.
  */
-import createTemenCore from './dist/temencore.mjs';
+import createNabuCore from './dist/nabucore.mjs';
 
 export async function createRuntime(moduleOptions = {}) {
-  const M = await createTemenCore(moduleOptions);
-  if (!M._tw_init()) throw new Error('TemenCAD core failed to start');
+  const M = await createNabuCore(moduleOptions);
+  if (!M._tw_init()) throw new Error('NabuCAD core failed to start');
   const str = (ptr) => (ptr ? M.UTF8ToString(ptr) : null);
   /* A refused allocation is 0, and under wasm address 0 is ordinary memory: writing there would corrupt the
    * core silently, so every allocation is checked. */
-  const malloc = (n) => { const p = M._malloc(n); if (!p) throw new Error('The TemenCAD core is out of memory'); return p; };
-  const added = (ok) => { if (!ok) throw new Error('The TemenCAD core is out of memory'); };
+  const malloc = (n) => { const p = M._malloc(n); if (!p) throw new Error('The NabuCAD core is out of memory'); return p; };
+  const added = (ok) => { if (!ok) throw new Error('The NabuCAD core is out of memory'); };
 
   const run = (files) => {
     M._tw_clear_files();

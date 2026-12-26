@@ -6,7 +6,7 @@
  * labels and descriptions come out byte for byte the same: core/test/pick-parity.mjs checks it. Keep the
  * two in step.
  *
- * Independent of any TemenCore: hosts pass a part's mesh as it was built (Y up, millimetres).
+ * Independent of any NabuCore: hosts pass a part's mesh as it was built (Y up, millimetres).
  */
 #include <math.h>
 #include <stdarg.h>
@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "temencad.h"
+#include "nabucad.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -104,7 +104,7 @@ static int map_get_or_add(Map *m, const int64_t *k, int val, int *found) {
 /* ---- topology ---- */
 typedef struct { int id; IntVec tris; V normal; double area; V centroid; } Facet;
 
-struct TemenPick {
+struct NabuPick {
     size_t tri_count;
     int *tv;            /* welded vertex per triangle corner */
     V *pts;             /* welded vertex positions */
@@ -118,11 +118,11 @@ struct TemenPick {
     Str out;
 };
 
-static V tri_n(const TemenPick *p, int t) { return v3(p->normals[3 * t], p->normals[3 * t + 1], p->normals[3 * t + 2]); }
-static V tri_c(const TemenPick *p, int t) { return v3(p->centroids[3 * t], p->centroids[3 * t + 1], p->centroids[3 * t + 2]); }
+static V tri_n(const NabuPick *p, int t) { return v3(p->normals[3 * t], p->normals[3 * t + 1], p->normals[3 * t + 2]); }
+static V tri_c(const NabuPick *p, int t) { return v3(p->centroids[3 * t], p->centroids[3 * t + 1], p->centroids[3 * t + 2]); }
 
-TemenPick *temen_pick_new(const float *positions, size_t n_verts, const uint32_t *indices, size_t n_tris) {
-    TemenPick *p = calloc(1, sizeof *p);
+NabuPick *nabu_pick_new(const float *positions, size_t n_verts, const uint32_t *indices, size_t n_tris) {
+    NabuPick *p = calloc(1, sizeof *p);
     if (!p) return NULL;
     /* weld vertices by position at 1e-5 mm, first occurrence first */
     int *canon = malloc((n_verts ? n_verts : 1) * sizeof *canon);
@@ -190,7 +190,7 @@ TemenPick *temen_pick_new(const float *positions, size_t n_verts, const uint32_t
     return p;
 }
 
-void temen_pick_free(TemenPick *p) {
+void nabu_pick_free(NabuPick *p) {
     if (!p) return;
     for (size_t t = 0; t < p->tri_count; t++) free(p->neighbors[t].v);
     for (size_t f = 0; f < p->n_facets; f++) free(p->facets[f].tris.v);
@@ -200,7 +200,7 @@ void temen_pick_free(TemenPick *p) {
 }
 
 /* The flat face (coplanar, edge-connected triangles) containing t, cached. Returns its index. */
-static int facet(TemenPick *p, int t) {
+static int facet(NabuPick *p, int t) {
     if (p->facet_of[t] >= 0) return p->facet_of[t];
     V n0 = tri_n(p, t);
     double d0 = dot(n0, tri_c(p, t)), tol = 1e-5 * p->size;
@@ -267,7 +267,7 @@ typedef struct {
     IntVec tris;              /* owned */
 } Surface;
 
-static void bounds_of(const TemenPick *p, const int *tris, size_t n, V *lo, V *hi) {
+static void bounds_of(const NabuPick *p, const int *tris, size_t n, V *lo, V *hi) {
     *lo = v3(INFINITY, INFINITY, INFINITY); *hi = v3(-INFINITY, -INFINITY, -INFINITY);
     for (size_t i = 0; i < n; i++) for (int k = 0; k < 3; k++) {
         V q = p->pts[p->tv[3 * tris[i] + k]];
@@ -277,7 +277,7 @@ static void bounds_of(const TemenPick *p, const int *tris, size_t n, V *lo, V *h
 
 static int cmp_double(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y ? 1 : 0; }
 
-static Surface surface_at(TemenPick *p, int t) {
+static Surface surface_at(NabuPick *p, int t) {
     Surface s;
     memset(&s, 0, sizeof s);
     int f0 = facet(p, t);
@@ -468,7 +468,7 @@ static void describe(Str *b, const char *part, const Surface *s, V point) {
 static void put_num(Str *b, double v) { if (isfinite(v)) sputf(b, "%.17g", v); else sput(b, "null"); }
 static void put_vec(Str *b, V v) { sput(b, "["); for (int k = 0; k < 3; k++) { if (k) sput(b, ","); put_num(b, v.x[k]); } sput(b, "]"); }
 
-const char *temen_pick_surface(TemenPick *p, size_t tri, const char *part, const double point[3]) {
+const char *nabu_pick_surface(NabuPick *p, size_t tri, const char *part, const double point[3]) {
     if (!p || tri >= p->tri_count) return NULL;
     if (!part) part = "";
     Surface s = surface_at(p, (int)tri);
@@ -497,8 +497,8 @@ const char *temen_pick_surface(TemenPick *p, size_t tri, const char *part, const
     return b->s;
 }
 
-const char *temen_pick_measure(TemenPick *pa, size_t tri_a, const char *part_a, const double a3[3], int snapped_a,
-                               TemenPick *pb, size_t tri_b, const char *part_b, const double b3[3], int snapped_b) {
+const char *nabu_pick_measure(NabuPick *pa, size_t tri_a, const char *part_a, const double a3[3], int snapped_a,
+                               NabuPick *pb, size_t tri_b, const char *part_b, const double b3[3], int snapped_b) {
     if (!pa || !pb || tri_a >= pa->tri_count || tri_b >= pb->tri_count) return NULL;
     if (!part_a) part_a = "";
     if (!part_b) part_b = "";

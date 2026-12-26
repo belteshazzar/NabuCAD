@@ -6,7 +6,7 @@
 import { Project, PROJECT_EXT } from './project.js';
 
 const TYPES = [
-  { description: 'TemenCAD project', accept: { 'application/zip': [PROJECT_EXT] } },
+  { description: 'NabuCAD project', accept: { 'application/zip': [PROJECT_EXT] } },
   { description: 'JavaScript model script', accept: { 'text/javascript': ['.js', '.mjs'] } },
 ];
 const SAVE_TYPES = [TYPES[0]];

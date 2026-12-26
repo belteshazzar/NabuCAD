@@ -1,6 +1,6 @@
 /*
  * STL and 3MF writers over built parts, byte for byte the web app's src/export.js (buildSTL, build3MF),
- * which must stay in step with this file. Independent of any TemenCore and of the JavaScript engine.
+ * which must stay in step with this file. Independent of any NabuCore and of the JavaScript engine.
  *
  * Slicers expect Z up, so output coordinates are (x, -z, y): the build plate (y = 0) becomes z = 0.
  */
@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "temencad.h"
+#include "nabucad.h"
 
 static void set_error(const char **error, const char *msg) { if (error) *error = msg; }
 
@@ -43,7 +43,7 @@ static void put_f32(unsigned char **o, double v) {
     *o += 4;
 }
 
-void *temen_write_stl(const TemenPart *parts, size_t n, size_t *out_len, const char **error) {
+void *nabu_write_stl(const NabuPart *parts, size_t n, size_t *out_len, const char **error) {
     set_error(error, NULL);
     if (out_len) *out_len = 0;
     uint64_t tris = 0;
@@ -53,11 +53,11 @@ void *temen_write_stl(const TemenPart *parts, size_t n, size_t *out_len, const c
     unsigned char *buf = malloc(size);
     if (!buf) { set_error(error, "out of memory"); return NULL; }
     memset(buf, ' ', 80);
-    memcpy(buf, "TemenCAD binary STL", 19);
+    memcpy(buf, "NabuCAD binary STL", 18);
     buf[80] = (unsigned char)tris; buf[81] = (unsigned char)(tris >> 8); buf[82] = (unsigned char)(tris >> 16); buf[83] = (unsigned char)(tris >> 24);
     unsigned char *o = buf + 84;
     for (size_t i = 0; i < n; i++) {
-        const TemenPart *p = &parts[i];
+        const NabuPart *p = &parts[i];
         for (size_t t = 0; t < p->n_tris; t++) {
             double c[9];
             for (int k = 0; k < 3; k++) {
@@ -143,13 +143,13 @@ static void put_color(Buf *b, const char *c) {
     put(b, out);
 }
 
-void *temen_write_3mf(const TemenPart *parts, size_t n, size_t *out_len, const char **error) {
+void *nabu_write_3mf(const NabuPart *parts, size_t n, size_t *out_len, const char **error) {
     set_error(error, NULL);
     if (out_len) *out_len = 0;
     Buf materials = {0}, objects = {0}, items = {0}, model = {0};
     char fallback[32];
     for (size_t i = 0; i < n; i++) {
-        const TemenPart *p = &parts[i];
+        const NabuPart *p = &parts[i];
         const char *name = p->name;
         if (!name) { snprintf(fallback, sizeof fallback, "Part %zu", i + 1); name = fallback; }
         put(&materials, "<base name=\""); put_escaped(&materials, name); put(&materials, "\" displaycolor=\"");
@@ -176,7 +176,7 @@ void *temen_write_3mf(const TemenPart *parts, size_t n, size_t *out_len, const c
     if (!materials.failed && materials.len) materials.s[--materials.len] = 0;
     put(&model, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 "<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n"
-                "<metadata name=\"Application\">TemenCAD</metadata>\n<resources>\n<basematerials id=\"1\">\n");
+                "<metadata name=\"Application\">NabuCAD</metadata>\n<resources>\n<basematerials id=\"1\">\n");
     put(&model, materials.s ? materials.s : "");
     put(&model, "\n</basematerials>\n");
     put(&model, objects.s ? objects.s : "");
@@ -198,12 +198,12 @@ void *temen_write_3mf(const TemenPart *parts, size_t n, size_t *out_len, const c
         "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
         "<Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\" />\n"
         "</Relationships>\n";
-    TemenFile files[3] = {
+    NabuFile files[3] = {
         { "[Content_Types].xml", content_types, sizeof content_types - 1 },
         { "_rels/.rels", rels, sizeof rels - 1 },
         { "3D/3dmodel.model", model.s, model.len },
     };
-    void *zip = temen_archive_write(files, 3, 6, out_len, error);
+    void *zip = nabu_archive_write(files, 3, 6, out_len, error);
     free(model.s);
     return zip;
 }

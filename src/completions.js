@@ -1,5 +1,5 @@
 /**
- * Editor autocompletion for the TemenCAD API: global functions at the top level, shape and sketch
+ * Editor autocompletion for the NabuCAD API: global functions at the top level, shape and sketch
  * methods after a dot. Snippets carry placeholders; Tab accepts a suggestion and then jumps between
  * them. CodeMirror's own JavaScript completion (local variables, keywords) stays active alongside.
  */

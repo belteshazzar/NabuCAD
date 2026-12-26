@@ -13,7 +13,7 @@ import { BlobStore, pruneBlobs, saveLocal, loadLocal, clearLocal, bytesToBase64,
 import { isTextFile } from './project.js';
 import { unifiedDiff } from './diff.js';
 
-const SETTINGS_KEY = 'temencad.assistant';
+const SETTINGS_KEY = 'temencad.assistant'; // the name before the rename to NabuCAD, kept so saved settings are found
 const TOOL_LABELS = {
   read_script: 'Reading the script', edit_script: 'Editing the script', write_script: 'Writing the script', remove_file: 'Removing a file',
   rename_file: 'Renaming a file', run_model: 'Building the model', take_screenshot: 'Taking a screenshot', render_views: 'Rendering views',
@@ -179,7 +179,7 @@ export function initChat({ root, host, onChange = () => {} }) {
       }
     }).filter(Boolean);
     const json = {
-      format: 2, app: 'TemenCAD web', entries: out, messages: agent.messages, notes: agent.notes,
+      format: 2, app: 'NabuCAD web', entries: out, messages: agent.messages, notes: agent.notes,
       attachments: agent.attachments.map((a) => ({ name: a.name, media_type: a.type, data: ref(a.key) })),
       checkpoints: cps,
     };

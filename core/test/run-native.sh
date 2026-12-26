@@ -1,10 +1,10 @@
 #!/bin/sh
 # Builds every test script and the demo with the native command line tool; fails on the first error.
-#   core/test/run-native.sh [path/to/temencore]
+#   core/test/run-native.sh [path/to/nabucore]
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-BIN=${1:-$ROOT/build/native/temencore}
+BIN=${1:-$ROOT/build/native/nabucore}
 cd "$ROOT"
 node -e "import('./src/default-script.js').then((m) => require('fs').writeFileSync('core/test/.demo.js', m.DEFAULT_SCRIPT))"
 status=0
