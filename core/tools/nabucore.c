@@ -3,7 +3,7 @@
  *
  *   nabucore model.js [-o out.stl]        a single script (it becomes main.js)
  *   nabucore project-dir [-o out.stl]     a folder with main.js and its imports
- *   nabucore project.temen [-o out.stl]   a .temen project archive (a zip)
+ *   nabucore project.nabu [-o out.stl]   a .nabu project archive (a zip)
  *   --timeout S, --memory MB               stop a build after S seconds / past MB megabytes
  *
  * Prints messages as the build emits them, then one line per part with its
@@ -195,13 +195,13 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--version") == 0) { puts(nabu_version()); return 0; }
         else input = argv[i];
     }
-    if (!input) { fprintf(stderr, "usage: nabucore <model.js | project-dir | project.temen> [-o out.stl | out.3mf] [--png out.png [--views iso,top] [--size 480x360] [--section y=5] [--no-labels]] [--timeout S] [--memory MB]\n"); return 2; }
+    if (!input) { fprintf(stderr, "usage: nabucore <model.js | project-dir | project.nabu> [-o out.stl | out.3mf] [--png out.png [--views iso,top] [--size 480x360] [--section y=5] [--no-labels]] [--timeout S] [--memory MB]\n"); return 2; }
 
     Files fs = {0};
     struct stat st;
     if (stat(input, &st) != 0) { perror(input); return 2; }
     if (S_ISDIR(st.st_mode)) add_dir(&fs, input, "");
-    else if (ends_with(input, ".temen")) { if (!add_archive(&fs, input)) return 2; }
+    else if (ends_with(input, ".nabu")) { if (!add_archive(&fs, input)) return 2; }
     else {
         size_t len;
         void *data = read_file(input, &len);

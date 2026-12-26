@@ -33,7 +33,7 @@ fails with "The model needs more memory than a build may use"; `build(files:time
 still running after that many seconds, and `core.stopHandle.stop()` stops one from any thread (a Stop
 button). Either fails with "The build was stopped" at the line the script had reached.
 
-`.temen` projects (plain zips) open and save without a `NabuCore`, with the web app's rules:
+`.nabu` projects (plain zips) open and save without a `NabuCore`, with the web app's rules:
 
 ```swift
 let opened = try NabuArchive.readProject(data)   // .files for build(files:), .extras = the .assistant/ entries

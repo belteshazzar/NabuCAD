@@ -1,5 +1,5 @@
 /**
- * Shared-shape packages: a .temen project plus manifest.json (and a thumb.png rendered by the
+ * Shared-shape packages: a .nabu project plus manifest.json (and a thumb.png rendered by the
  * catalogue's CI). Pure module shared by the app, the CLI and the catalogue repo's build scripts.
  *
  * A package's main.js is a demo of the shape; `manifest.module` names the script that exports the

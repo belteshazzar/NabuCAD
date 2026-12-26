@@ -24,7 +24,7 @@ initCore({ locateFile: () => coreWasmUrl })
   });
 
 async function handle({ type, id, files, meshes, options, json, blobs, entries }) {
-  // the conversation in a .temen (core/CONVERSATION.md), packed and read by the core
+  // the conversation in a .nabu (core/CONVERSATION.md), packed and read by the core
   if (type === 'conversation-pack' || type === 'conversation-unpack') {
     try {
       const rt = coreRuntime();

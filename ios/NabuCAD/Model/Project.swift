@@ -4,16 +4,16 @@ import NabuCAD
 import UniformTypeIdentifiers
 
 extension UTType {
-    /// A .temen project: a zip of the project's files (declared in Info.plist).
-    static let temenProject = UTType(exportedAs: "com.temencad.project", conformingTo: .zip)
+    /// A .nabu project: a zip of the project's files (declared in Info.plist).
+    static let nabuProject = UTType(exportedAs: "com.nabucad.project", conformingTo: .zip)
 }
 
 /// A project: named files (main.js is the entry; other scripts, fonts, meshes, images), as in the web app.
 struct Project: Equatable {
     var files: [String: Data]
-    /// What it is called: the .temen file name it came from or is saved as, without the extension.
+    /// What it is called: the .nabu file name it came from or is saved as, without the extension.
     var name = "Model"
-    /// Entries under .assistant/ in the .temen it came from (the web app's conversation), written back
+    /// Entries under .assistant/ in the .nabu it came from (the web app's conversation), written back
     /// unchanged when the project is saved so a round trip through the phone does not lose them.
     var extras: [String: Data] = [:]
 
@@ -34,8 +34,8 @@ struct Project: Equatable {
     }
     var names: [String] { files.keys.sorted { $0 == Self.entry ? true : $1 == Self.entry ? false : $0 < $1 } }
 
-    /// Reads a .temen with the web app's rules (in the core: nabu_project_read).
-    init(temen data: Data, name: String) throws {
+    /// Reads a .nabu with the web app's rules (in the core: nabu_project_read).
+    init(nabu data: Data, name: String) throws {
         let read = try NabuArchive.readProject(data)
         self.init(files: read.files, name: name, extras: read.extras)
     }
@@ -45,23 +45,23 @@ struct Project: Equatable {
         self.extras = extras
     }
 
-    /// The .temen archive bytes, as the web app writes them.
-    func temen() throws -> Data { try NabuArchive.write(files.merging(extras) { file, _ in file }) }
+    /// The .nabu archive bytes, as the web app writes them.
+    func nabu() throws -> Data { try NabuArchive.write(files.merging(extras) { file, _ in file }) }
 
     /// The project's name as a file name (characters Files does not like replaced), without an extension.
     var fileStem: String {
         let cleaned = name.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined(separator: "-").trimmingCharacters(in: .whitespaces)
         return cleaned.isEmpty ? "Model" : cleaned
     }
-    var fileName: String { fileStem + ".temen" }
+    var fileName: String { fileStem + ".nabu" }
 }
 
-/// An open project: its own folder (files, conversation, undo points, attachments) and the .temen file it
+/// An open project: its own folder (files, conversation, undo points, attachments) and the .nabu file it
 /// is saved to, if any.
 struct WorkspaceInfo: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
-    /// A bookmark to the .temen on the user's device (Files: iCloud Drive, On My iPhone, a provider), so Save
+    /// A bookmark to the .nabu on the user's device (Files: iCloud Drive, On My iPhone, a provider), so Save
     /// writes it in place; nil for a project never saved.
     var bookmark: Data?
     /// ProjectStore.digest of the project when it was last opened or saved: differs once it has unsaved changes.
@@ -74,7 +74,7 @@ struct WorkspaceInfo: Codable, Identifiable, Equatable {
     var savedChatRevision: Int?
 }
 
-/// A .temen closed recently, for Open Recent.
+/// A .nabu closed recently, for Open Recent.
 struct RecentFile: Codable, Equatable {
     var name: String
     var bookmark: Data

@@ -1,5 +1,5 @@
 /*
- * The assistant conversation in a .temen (format 2, core/CONVERSATION.md): packing an app's conversation
+ * The assistant conversation in a .nabu (format 2, core/CONVERSATION.md): packing an app's conversation
  * JSON into archive entries (.assistant/conversation.json and .assistant/blobs/<sha256>) and back.
  *
  * Packing moves every inline base64 source ({"type":"base64","data":...}) into a blob and rewrites every

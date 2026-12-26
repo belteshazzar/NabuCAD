@@ -50,12 +50,12 @@ final class AppModel: ObservableObject, AgentHost {
     private var chatRevision = 0
     /// The open projects (each a workspace with its own conversation), in the order they were opened.
     @Published private(set) var workspaces: [WorkspaceInfo] = []
-    /// .temen files closed recently, for Open Recent.
+    /// .nabu files closed recently, for Open Recent.
     @Published private(set) var recent: [RecentFile] = []
     /// The project showing has changes not yet saved to its file (or, never saved, differs from the starter).
     @Published private(set) var unsaved = false
     /// The save sheet's document: Save As, Save on a project never saved, or save_project.
-    @Published var saveAsDocument: TemenDocument?
+    @Published var saveAsDocument: NabuDocument?
     /// The file changed elsewhere (another app or device) since it was opened: ask before replacing it.
     @Published var saveConflict = false
     /// Close → Save on a project never saved: close it once the save sheet has saved it.
@@ -681,13 +681,13 @@ final class AppModel: ObservableObject, AgentHost {
         }
     }
 
-    // MARK: - Projects: .temen files on the device, several open at once
+    // MARK: - Projects: .nabu files on the device, several open at once
 
     private var currentIndex: Int? { workspaces.firstIndex { $0.id == ProjectStore.currentID } }
     var currentWorkspace: WorkspaceInfo? { currentIndex.map { workspaces[$0] } }
     var currentID: UUID { ProjectStore.currentID }
 
-    /// The file the project is saved to, as "Bracket.temen"; nil for a project never saved.
+    /// The file the project is saved to, as "Bracket.nabu"; nil for a project never saved.
     var savedFileName: String? { currentWorkspace?.bookmark == nil ? nil : project.fileName }
 
     func isUnsaved(_ info: WorkspaceInfo) -> Bool { info.id == ProjectStore.currentID ? unsaved : info.unsaved == true }
@@ -810,7 +810,7 @@ final class AppModel: ObservableObject, AgentHost {
         return try result.get()
     }
 
-    /// Opens a .temen (from Open…, Open Recent, Files, AirDrop or another app) as a project beside the open
+    /// Opens a .nabu (from Open…, Open Recent, Files, AirDrop or another app) as a project beside the open
     /// ones, or shows it if it is open already. A conversation the web app kept in the file is not shown here
     /// (the two apps keep conversations differently) but is kept and written back when the project is saved.
     /// Returns whether it opened.
@@ -823,7 +823,7 @@ final class AppModel: ObservableObject, AgentHost {
             if existing.id != ProjectStore.currentID { activate(existing.id, carry: carry, build: build) }
             // unchanged here but changed in the file (another device): take the file's version
             if !unsaved, let i = currentIndex, Self.changed(url, since: workspaces[i].fileDate), let date = Self.modified(url),
-               let data = try? Self.coordinatedRead(url), let fresh = try? Project(temen: data, name: workspaces[i].name) {
+               let data = try? Self.coordinatedRead(url), let fresh = try? Project(nabu: data, name: workspaces[i].name) {
                 workspaces[i].fileDate = date
                 project = fresh
                 adoptConversation(from: fresh)
@@ -838,7 +838,7 @@ final class AppModel: ObservableObject, AgentHost {
         }
         do {
             let name = url.deletingPathExtension().lastPathComponent
-            let opened = try Project(temen: try Self.coordinatedRead(url), name: name)
+            let opened = try Project(nabu: try Self.coordinatedRead(url), name: name)
             let bookmark = try? url.bookmarkData()
             addWorkspace(opened, name: name, bookmark: bookmark, fileDate: Self.modified(url), carry: carry, build: build)
             if carry { project.extras = opened.extras.filter { !Self.isConversationEntry($0.key) } } // this conversation carries on instead
@@ -861,7 +861,7 @@ final class AppModel: ObservableObject, AgentHost {
     func openRecent(_ r: RecentFile) {
         guard let (url, _) = Self.resolve(r.bookmark) else {
             recent.removeAll { $0 == r }; saveIndex()
-            entries.append(ChatEntry(kind: .error, text: "\(r.name).temen can no longer be found."))
+            entries.append(ChatEntry(kind: .error, text: "\(r.name).nabu can no longer be found."))
             return
         }
         open(url: url)
@@ -881,7 +881,7 @@ final class AppModel: ObservableObject, AgentHost {
             return .conflict
         }
         do {
-            let data = try temenData()
+            let data = try nabuData()
             var error: NSError?, writeError: Error?
             // not atomic: an atomic write puts a temporary file beside it, in a folder the app may not have access to
             NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &error) { u in
@@ -912,12 +912,12 @@ final class AppModel: ObservableObject, AgentHost {
 
     /// File > Save As…: the save sheet, to pick a name and a place.
     func saveAs() {
-        saveAsDocument = temenDocument()
+        saveAsDocument = nabuDocument()
     }
 
-    /// The project as a .temen document for the save sheet, or nil (with the reason in the chat).
-    func temenDocument() -> TemenDocument? {
-        do { return TemenDocument(data: try temenData()) }
+    /// The project as a .nabu document for the save sheet, or nil (with the reason in the chat).
+    func nabuDocument() -> NabuDocument? {
+        do { return NabuDocument(data: try nabuData()) }
         catch { entries.append(ChatEntry(kind: .error, text: "Could not save the project: \(error)")); return nil }
     }
 
@@ -999,15 +999,15 @@ final class AppModel: ObservableObject, AgentHost {
 
     // MARK: - The conversation in the project file (format 2, core/CONVERSATION.md)
 
-    /// Whether saving puts the conversation in the .temen (Settings; on unless turned off).
+    /// Whether saving puts the conversation in the .nabu (Settings; on unless turned off).
     var keepConversationInFile: Bool {
         get { UserDefaults.standard.object(forKey: "keepConversationInFile") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "keepConversationInFile"); updateUnsaved() }
     }
 
-    /// The .temen bytes to save: the project's files, the extras it came with (less any conversation) and,
+    /// The .nabu bytes to save: the project's files, the extras it came with (less any conversation) and,
     /// when kept, this conversation packed by the core.
-    func temenData() throws -> Data {
+    func nabuData() throws -> Data {
         var entries = project.files
         for (name, data) in project.extras where !Self.isConversationEntry(name) { entries[name] = data }
         if keepConversationInFile, !self.entries.isEmpty {
@@ -1235,7 +1235,7 @@ final class AppModel: ObservableObject, AgentHost {
     }
 
     func openProjectForAgent() async -> JSONValue {
-        guard case .url(let url)? = await ask(.open, reason: "Choose a NabuCAD project (.temen) to open.") else { return ["done": false, "reason": "cancelled"] }
+        guard case .url(let url)? = await ask(.open, reason: "Choose a NabuCAD project (.nabu) to open.") else { return ["done": false, "reason": "cancelled"] }
         guard open(url: url, carry: true, build: false) else { return ["done": false, "error": .string("could not open \(url.lastPathComponent)")] }
         var r = projectInfo
         r["done"] = true
@@ -1296,8 +1296,8 @@ final class AppModel: ObservableObject, AgentHost {
 
     #if DEBUG
     /// Development: send a prompt at launch (`-NabuAutoPrompt "make a box"`), for driving the app in the simulator.
-    /// Also `-NabuOpen /path/a.temen` opens a project and `-NabuSaveTo /path/b.temen` writes the
-    /// project there, so .temen handling can be checked without the system file sheets; `-NabuShare stl`
+    /// Also `-NabuOpen /path/a.nabu` opens a project and `-NabuSaveTo /path/b.nabu` writes the
+    /// project there, so .nabu handling can be checked without the system file sheets; `-NabuShare stl`
     /// (or 3mf) exports and opens the share sheet; `-NabuAttach /path/photo.jpg` attaches a photo to the next
     /// message (with -NabuAutoPrompt, sends it).
     /// -NabuAddFiles "/a/bolt.stl|/b/logo.svg" answers add_files; -NabuRequestURL /path answers open_project
@@ -1317,7 +1317,7 @@ final class AppModel: ObservableObject, AgentHost {
             case .open: answerRequest(.url(URL(fileURLWithPath: value)))
             case .saveAs:
                 let url = URL(fileURLWithPath: value)
-                if let doc = temenDocument(), (try? doc.data.write(to: url)) != nil { saved(to: url) }
+                if let doc = nabuDocument(), (try? doc.data.write(to: url)) != nil { saved(to: url) }
             }
         }
     }
@@ -1327,7 +1327,7 @@ final class AppModel: ObservableObject, AgentHost {
         if let path = defaults.string(forKey: "NabuOpen"), !path.isEmpty { open(url: URL(fileURLWithPath: path)) }
         if let path = defaults.string(forKey: "NabuSaveTo"), !path.isEmpty {
             let url = URL(fileURLWithPath: path)
-            if let doc = temenDocument() {
+            if let doc = nabuDocument() {
                 do { try doc.data.write(to: url); saved(to: url) }
                 catch { entries.append(ChatEntry(kind: .error, text: "Could not save the project: \(error)")) }
             }

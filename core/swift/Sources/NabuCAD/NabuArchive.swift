@@ -1,4 +1,4 @@
-// .temen project archives (a plain zip), read and written by the core (miniz), no NabuCore needed.
+// .nabu project archives (a plain zip), read and written by the core (miniz), no NabuCore needed.
 //
 //     let project = try NabuArchive.readProject(data)       // files ready for NabuCore.build(files:)
 //     let data = try NabuArchive.write(project.files.merging(project.extras) { a, _ in a })
@@ -11,14 +11,14 @@ public struct NabuArchiveError: Error, Sendable, CustomStringConvertible {
 }
 
 public enum NabuArchive {
-    /// A project read from a .temen: `files` with the web app's rules applied (paths normalized, junk and
+    /// A project read from a .nabu: `files` with the web app's rules applied (paths normalized, junk and
     /// dotfiles dropped, main.js present), and `extras`, the app's own data under ".assistant/".
     public struct Project: Sendable {
         public var files: [String: Data]
         public var extras: [String: Data]
     }
 
-    /// Reads a .temen project as the web app does (Project.fromZip).
+    /// Reads a .nabu project as the web app does (Project.fromZip).
     public static func readProject(_ data: Data) throws -> Project {
         let archive = try open(data, nabu_project_read)
         defer { nabu_archive_free(archive) }

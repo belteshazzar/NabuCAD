@@ -16,9 +16,7 @@ open ios/NabuCAD.xcodeproj              # scheme NabuCADApp; pick a simulator or
 The project uses Xcode 16 synchronized folders: every file under `ios/NabuCAD/` is part of the app,
 so adding a Swift file needs no project edit. The core comes in as the local Swift package
 `core/swift` (product `NabuCAD`). For a device, set your team under Signing & Capabilities and change
-the bundle identifier (`com.temencad.app`) to one you own. The `com.temencad` identifiers
-(app, project type, keychain) predate the rename to NabuCAD and stay: a new bundle identifier would be a
-new app to iOS, without the projects and API key of the installed one.
+the bundle identifier (`com.nabucad.app`) to one you own.
 
 On first launch the app asks for an Anthropic API key (kept in the Keychain on this device; requests go
 straight from the device to api.anthropic.com, billed to the key's account).
@@ -32,16 +30,16 @@ straight from the device to api.anthropic.com, billed to the key's account).
   and the conversation, kept on disk in Application Support: a workspace per open project
   (`Workspaces/<id>/files/`, `chat.json`, …) and `Workspaces/index.json` (the open projects, the one
   showing, Open Recent). The single `Current/` folder of earlier builds becomes the first workspace.
-- Projects are `.temen` files on the device (iCloud Drive, On My iPhone, any Files provider), several open
+- Projects are `.nabu` files on the device (iCloud Drive, On My iPhone, any Files provider), several open
   at once. The project name at the top of the chat (with a dot for unsaved changes and a count of open
   projects) is the project menu: switch between the open projects (each has its own conversation and
   undo), New Project, Open…, Open Recent, Save, Save As…, Close. A project keeps a bookmark to its file,
   so Save writes it in place (coordinated, not atomic, since the app may only have access to the file);
   if the file changed elsewhere since it was opened (another app or device), Save asks to replace it or
   save a copy. Closing asks to save unsaved changes, deletes the workspace and puts the file on Open
-  Recent; an untouched untitled project is replaced by the next one opened. Opening a .temen from Files,
+  Recent; an untouched untitled project is replaced by the next one opened. Opening a .nabu from Files,
   AirDrop or another app opens it in place (`LSSupportsOpeningDocumentsInPlace`; Info.plist declares the
-  `com.temencad.project` type). The assistant has `new_project`, `open_project` and `save_project`
+  `com.nabucad.project` type). The assistant has `new_project`, `open_project` and `save_project`
   (open and save-as put a card in the chat); its conversation carries on into the project it opens,
   and replies from the earlier project lose their Undo there. Reading and writing is the core's
   (`NabuArchive` in the Swift package, miniz underneath), with the web app's rules. The
@@ -129,15 +127,15 @@ Debug builds read three launch arguments, so the app can be driven against a sta
 (the simulator shares its network; Info.plist allows local networking only):
 
 ```sh
-xcrun simctl launch booted com.temencad.app \
+xcrun simctl launch booted com.nabucad.app \
   -NabuAPIBase http://127.0.0.1:8787 -NabuAPIKey sk-test -NabuAutoPrompt "make a plate with a hole"
 ```
 
 `-NabuAPIBase` points the client at another server, `-NabuAPIKey` supplies a key, and
-`-NabuAutoPrompt` sends a message at launch; `-NabuOpen /path/a.temen` opens a project and
-`-NabuSaveTo /path/b.temen` saves it, without the system file sheets (the simulator can read and write
+`-NabuAutoPrompt` sends a message at launch; `-NabuOpen /path/a.nabu` opens a project and
+`-NabuSaveTo /path/b.nabu` saves it, without the system file sheets (the simulator can read and write
 the Mac's paths); `-NabuShare stl` (or `3mf`) exports and opens the share sheet; `-NabuAttach "/a/photo.jpg|/b/drawing.pdf|/c/bolt.stl"` attaches
-those files to the next message as if picked in the chat; `-NabuAddFiles "/a/font.ttf"` answers the assistant's add_files with those files (`none` cancels); `-NabuRequestURL /path/c.temen` answers open_project (opens it) or save_project's Save as (writes there); `-NabuThen "undo,putback,undoagain,changes"` runs those steps once the turn is over (also `point`, `measure`, `tap:0.5:0.6` at fractions of the view,
+those files to the next message as if picked in the chat; `-NabuAddFiles "/a/font.ttf"` answers the assistant's add_files with those files (`none` cancels); `-NabuRequestURL /path/c.nabu` answers open_project (opens it) or save_project's Save as (writes there); `-NabuThen "undo,putback,undoagain,changes"` runs those steps once the turn is over (also `point`, `measure`, `tap:0.5:0.6` at fractions of the view,
 `addmeasure`, `send`, and for projects `new`, `save`, `saveforce`, `close`, `switch:n`, `open:/path`, `edit:<main.js>`,
 `touch:/path` to date a file as changed elsewhere; for files `files`, `fileopen:name`, `newscript:name`,
 `renamefile:a.js>b.js`, `removefile:name`, `addfile:/path`; in the open editor `cursor:text` puts the

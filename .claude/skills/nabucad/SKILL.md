@@ -1,6 +1,6 @@
 ---
 name: nabucad
-description: Write, build and check NabuCAD models (code-driven CAD for 3D printing, JavaScript scripts built with the Manifold kernel). Use when asked to model a part, a bracket, an enclosure, a lithophane or any printable object with NabuCAD, or to edit a .js model script or a .temen project.
+description: Write, build and check NabuCAD models (code-driven CAD for 3D printing, JavaScript scripts built with the Manifold kernel). Use when asked to model a part, a bracket, an enclosure, a lithophane or any printable object with NabuCAD, or to edit a .js model script or a .nabu project.
 ---
 
 # Modelling with NabuCAD
@@ -50,7 +50,7 @@ Scripts run on NabuCAD's own engine in every host (browser, CLI, phone), which e
 - Threads: `thread({ size: 'M8', length: 20 })` is a threaded rod along Y from y = 0; `thread({ size: 'M8', length: 10, internal: true, tolerance: 0.4 })` is the cutter for a threaded hole (subtract it). Sizes 'M8', 'M8x1', 'Tr8x8(P2)'; `left: true`, `starts`.
 - Gears: `gearPair({ module, teeth: [20, 12], thickness, backlash: 0.2, bore })` returns two involute gears already placed and turned to mesh (helical with `helix`, opposite hands); `gear()` for one, `rack()` for a straight rack, `ringGear()` for internal teeth, `planetary({ sun, planet, planets })` for a whole set (`{ sun, planets, ring }`, phased; (sun + ring) must divide by planets), `gearDistance()` for the axis spacing. Check fit with `assert(!intersects(a, b))`.
 - Pictures: add a `.png` or `.jpg` to the project folder, `import photo from './photo.png'`, then `lithophane(photo, { width: 80, upright: true })` or `heightmap(photo, { width: 60, height: 4 })`.
-- Multi-file projects: other `.js` files are ES modules (`export const lid = ...`, `import { lid } from './lid.js'`); fonts (`.ttf`), meshes (`.stl`), images and SVG drawings (`.svg`, a Sketch in mm, Y up: `extrude(logo, 2)`; `svg(markup, { width: 50, id })`, `svgPath(d)`) and DXF drawings (`.dxf`, a Sketch: `import part from './part.dxf'`; `import { source } from './part.dxf'` for `dxf(source, { layer })`, `dxfDim(source, name)`, `dxfCross(source)`) import the same way. A `.temen` file is a zip of those files with `main.js` as the entry.
+- Multi-file projects: other `.js` files are ES modules (`export const lid = ...`, `import { lid } from './lid.js'`); fonts (`.ttf`), meshes (`.stl`), images and SVG drawings (`.svg`, a Sketch in mm, Y up: `extrude(logo, 2)`; `svg(markup, { width: 50, id })`, `svgPath(d)`) and DXF drawings (`.dxf`, a Sketch: `import part from './part.dxf'`; `import { source } from './part.dxf'` for `dxf(source, { layer })`, `dxfDim(source, name)`, `dxfCross(source)`) import the same way. A `.nabu` file is a zip of those files with `main.js` as the entry.
 - Shared shapes: `npx nabucad add parametric-hinge` vendors a catalogue package into `catalog/` and adds its import.
 
 ## Common errors

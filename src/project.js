@@ -1,12 +1,12 @@
 /**
- * A project: a set of named files (scripts, fonts, meshes, images, SVG and DXF drawings) saved as a .temen zip.
+ * A project: a set of named files (scripts, fonts, meshes, images, SVG and DXF drawings) saved as a .nabu zip.
  * Text files are kept as strings, binary files as ArrayBuffers. `main.js` is the entry script.
  * Pure module: used by the app, the worker and the command-line tool.
  */
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 
 export const ENTRY = 'main.js';
-export const PROJECT_EXT = '.temen';
+export const PROJECT_EXT = '.nabu';
 /** Archive folder for app data that is not part of the model (the assistant conversation): see chat-store.js. */
 export const APP_DATA_DIR = '.assistant/';
 const TEXT_EXT = ['.js', '.mjs', '.json', '.txt', '.md', '.svg', '.dxf'];
@@ -98,7 +98,7 @@ export class Project {
   toFiles() { return Object.fromEntries(this.files); }
   static fromFiles(files) { const p = new Project(); for (const [k, v] of Object.entries(files)) p.set(k, v); return p; }
 
-  /** .temen archive bytes (a plain zip). extras: more entries, e.g. the conversation under .assistant/. */
+  /** .nabu archive bytes (a plain zip). extras: more entries, e.g. the conversation under .assistant/. */
   toZip(extras = null) {
     const entries = { ...(extras ?? {}) };
     for (const [name, content] of this.files) entries[name] = typeof content === 'string' ? strToU8(content) : new Uint8Array(content);

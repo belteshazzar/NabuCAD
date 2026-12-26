@@ -1,6 +1,6 @@
-# The conversation in a .temen (format 2)
+# The conversation in a .nabu (format 2)
 
-A `.temen` project can carry the assistant conversation that made it, so the web app, the iPhone and iPad
+A `.nabu` project can carry the assistant conversation that made it, so the web app, the iPhone and iPad
 app and anything else built on the core can open a project and carry on: the transcript, the model's
 messages (so the assistant has its history), the undo points and the attachments.
 
@@ -71,7 +71,7 @@ fields they do not know.
 | `user` | `text`; `attachments`: `[{kind, name, size?, image?, text?, color?, color_name?}]` where kind is `image`, `pdf`, `file` (added to the project), `reference` (a surface pointed at; `text` describes it, `color` is `#rrggbb`, `color_name` what the model was told, "blue") or `measurement` (`text`); `image` is an inline base64 source (the photo, or a thumbnail of it; the view with the references) |
 | `assistant` | `text` (Markdown) |
 | `tool` | `name`: the tool the assistant ran (apps show their own label) |
-| `status` | `text`: a line from the app ("Opened Bracket.temen.") |
+| `status` | `text`: a line from the app ("Opened Bracket.nabu.") |
 | `error` | `text` |
 | `image` | `image`: inline base64 source; `caption` (a screenshot or rendered views shown in the chat) |
 | `file` | `name`, `size?`, `text?`: a file the assistant exported (the bytes are not kept) |

@@ -14,7 +14,7 @@ writeFileSync('public/llms.txt', `# NabuCAD
 - API reference (plain text, complete): https://belteshazzar.github.io/NabuCAD/api.txt
 - API reference (HTML): https://belteshazzar.github.io/NabuCAD/api.html
 - Source and README: https://github.com/belteshazzar/NabuCAD
-- Shared-shape catalogue: https://belteshazzar.github.io/NabuCAD-catalog/ (index.json lists packages; packages/<name>.temen downloads one)
+- Shared-shape catalogue: https://belteshazzar.github.io/NabuCAD-catalog/ (index.json lists packages; packages/<name>.nabu downloads one)
 - Product site: https://belteshazzar.github.io/NabuCAD-web/
 
 ## Working with it from a terminal or an agent

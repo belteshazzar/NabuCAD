@@ -147,14 +147,14 @@ int nabu_cut_mesh(NabuCore *core, const float *positions, size_t n_verts, const 
 /* Milliseconds the last run took. */
 double nabu_last_run_ms(const NabuCore *core);
 
-/* ---- .temen archives (a plain zip), independent of any NabuCore --------------------------- */
+/* ---- .nabu archives (a plain zip), independent of any NabuCore --------------------------- */
 typedef struct NabuArchive NabuArchive;
 
 /* Reads a zip held in memory (CRCs checked; at most 65535 entries and 1 GiB uncompressed).
  * NULL on failure, with a static message in *error when error is not NULL. */
 NabuArchive    *nabu_archive_read(const void *bytes, size_t len, const char **error);
 size_t           nabu_archive_count(const NabuArchive *archive);
-/* Reads a .temen project with the web app's rules (Project.fromZip in src/project.js): paths normalized
+/* Reads a .nabu project with the web app's rules (Project.fromZip in src/project.js): paths normalized
  * ('\\' to '/', '.' and '..' resolved), folders, __MACOSX/, dotfiles and paths outside the project
  * dropped, and main.js guaranteed (a lone script becomes main.js, otherwise no main.js is an error).
  * Entries under .assistant/ (the app's own data, e.g. the conversation) are kept apart as extras. */
@@ -171,7 +171,7 @@ void             nabu_archive_free(NabuArchive *archive);
 void *nabu_archive_write(const NabuFile *files, size_t n_files, int level, size_t *out_len, const char **error);
 void  nabu_buffer_free(void *buffer);
 
-/* ---- the assistant conversation in a .temen (format 2: core/CONVERSATION.md) ---------------------
+/* ---- the assistant conversation in a .nabu (format 2: core/CONVERSATION.md) ---------------------
  * Independent of any NabuCore. Packing takes the conversation as an app holds it (JSON, with base64
  * sources inline and {"$blob": key} references to bytes passed in `blobs` under the app's own keys) and
  * returns archive entries: .assistant/conversation.json and .assistant/blobs/<sha256>, every blob

@@ -4,7 +4,7 @@
  *
  * The conversation is a transcript of plain entries (rendered by renderEntry) plus project
  * checkpoints taken around each reply, so it can be kept across reloads (IndexedDB, chat-store.js)
- * and inside saved .temen files (format 2, packed by the core: core/CONVERSATION.md), and any reply
+ * and inside saved .nabu files (format 2, packed by the core: core/CONVERSATION.md), and any reply
  * can be undone, and any undo put back.
  */
 import { Agent, MODELS, DEFAULT_MODEL, describeAgentError } from './agent.js';
@@ -13,7 +13,7 @@ import { BlobStore, pruneBlobs, saveLocal, loadLocal, clearLocal, bytesToBase64,
 import { isTextFile } from './project.js';
 import { unifiedDiff } from './diff.js';
 
-const SETTINGS_KEY = 'temencad.assistant'; // the name before the rename to NabuCAD, kept so saved settings are found
+const SETTINGS_KEY = 'nabucad.assistant';
 const TOOL_LABELS = {
   read_script: 'Reading the script', edit_script: 'Editing the script', write_script: 'Writing the script', remove_file: 'Removing a file',
   rename_file: 'Renaming a file', run_model: 'Building the model', take_screenshot: 'Taking a screenshot', render_views: 'Rendering views',

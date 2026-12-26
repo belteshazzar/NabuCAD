@@ -3,7 +3,7 @@ import Security
 
 /// The API key in the Keychain (this device only).
 enum Keychain {
-    private static let service = "com.temencad.app.anthropic"
+    private static let service = "com.nabucad.app.anthropic"
 
     static func read() -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,

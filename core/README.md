@@ -13,29 +13,29 @@ Swift package. Nothing in `src/` depends on the host platform.
  ───────────────────────────────
  src/natives.c   the __cad namespace     C: flat natives over manifoldc, shapes as numeric handles
  src/host.c      engine + modules + run  C: one VM, a module loader over the project files, the run loop
- src/archive.c   .temen archives         C: zip read / write in memory, the web app's project rules
+ src/archive.c   .nabu archives         C: zip read / write in memory, the web app's project rules
  src/export.c    STL and 3MF             C: the web app's src/export.js, byte for byte
  src/pick.c      pointing and measuring  C: the web app's src/pick-geometry.js, word for word
  src/render.c    the render sheet        C: the web app's src/render.js, pixel for pixel
- src/conversation.c  the chat in a .temen    C: format 2 (CONVERSATION.md), over json.c and codec.c (SHA-256, base64)
+ src/conversation.c  the chat in a .nabu    C: format 2 (CONVERSATION.md), over json.c and codec.c (SHA-256, base64)
  ───────────────────────────────
  lamassu-js (third_party)   manifold + Clipper2 (third_party)   miniz (core/third_party)
 ```
 
-`.temen` projects are plain zips. `nabu_archive_read` / `nabu_archive_write` read and write them in
+`.nabu` projects are plain zips. `nabu_archive_read` / `nabu_archive_write` read and write them in
 memory with the vendored miniz 3.1.2 (MIT, compiled without stdio and without zlib names, so it cannot
 clash with a system zlib); `nabu_project_read` applies the rules of the web app's `Project.fromZip`
 (`src/project.js`: paths normalized, folders, `__MACOSX/` and dotfiles dropped, a lone script becomes
 `main.js`, `.assistant/` kept apart as extras) and must stay in step with it. None of this needs a
 `NabuCore`. The browser keeps using fflate, so the WebAssembly build does not link it. The native
-`nabucore` tool builds a `.temen` directly; `core/test/project.temen` and `lone.temen` are fixtures
+`nabucore` tool builds a `.nabu` directly; `core/test/project.nabu` and `lone.nabu` are fixtures
 written by fflate, built by `core/test/run-native.sh` and read by the Swift tests.
 
 `nabu_write_stl` and `nabu_write_3mf` (`src/export.c`) write parts as the web app's `src/export.js`
 does, byte for byte (3MF compared file by file inside the zip, since the two zip writers differ): the
 same Z-up coordinates, normals rounded as V8's `Math.hypot` gives them, and numbers formatted as
 `toFixed(5)` rounds ties, away from zero. `npm run core:export` (`core/test/export-parity.mjs`) checks
-it on every test script, the demo and a `.temen` against the JavaScript command line; keep the two
+it on every test script, the demo and a `.nabu` against the JavaScript command line; keep the two
 files in step. The native `nabucore -o out.3mf` uses them.
 
 `nabu_pick_*` (`src/pick.c`) is what the user tapped on a part's mesh: the whole flat face, or the
@@ -56,7 +56,7 @@ test script, the demo, sections and unlabelled renders. The native `nabucore --p
 `--size`, `--section`, `--no-labels`, as the JavaScript command line takes them).
 
 `nabu_conversation_pack` / `nabu_conversation_unpack` (`src/conversation.c`) are the assistant
-conversation inside a `.temen`, format 2, specified in `CONVERSATION.md`: `.assistant/conversation.json`
+conversation inside a `.nabu`, format 2, specified in `CONVERSATION.md`: `.assistant/conversation.json`
 and content-addressed `.assistant/blobs/<sha256>`. Packing moves inline base64 sources into blobs and
 rewrites references to the app's own blobs to their SHA-256; unpacking checks the format and every
 blob's hash and restores the base64 inline. One implementation for every app: the web app calls it in

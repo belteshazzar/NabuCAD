@@ -1,6 +1,6 @@
 /**
  * The core's STL and 3MF writers (core/src/export.c) against the web app's (src/export.js), byte for byte:
- * every test script, the image and SVG projects, the demo and a .temen are built by the native tool and
+ * every test script, the image and SVG projects, the demo and a .nabu are built by the native tool and
  * by the JavaScript command line, and the files compared (for 3MF, each file inside the zip).
  *
  * The two builds must also make the same meshes. When they do not (a core parity failure, not a writer
@@ -23,7 +23,7 @@ const demo = join(dir, 'demo.js');
 writeFileSync(demo, DEFAULT_SCRIPT);
 const inputs = [
   ...readdirSync(join(root, 'test')).filter((f) => f.endsWith('.js')).map((f) => join(root, 'test', f)),
-  join(root, 'test/images'), join(root, 'test/svg'), join(root, 'core/test/project.temen'), demo,
+  join(root, 'test/images'), join(root, 'test/svg'), join(root, 'core/test/project.nabu'), demo,
 ];
 
 /** The triangle soup of a binary STL, back in our Y-up frame: (x, y, z)_stl = (x, -z, y). */

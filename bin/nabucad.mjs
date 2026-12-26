@@ -3,7 +3,7 @@
  * NabuCAD command line: build a model script and write STL or 3MF, no browser needed.
  *
  *   nabucad model.js                 -> model.stl   (imports resolved from the script's folder)
- *   nabucad project.temen            -> project.stl (a .temen project archive)
+ *   nabucad project.nabu            -> project.stl (a .nabu project archive)
  *   nabucad model.js -o out.3mf      -> 3MF with named, colored parts
  *   nabucad model.js --parts         -> one STL per part next to the output
  *   nabucad model.js --plate prusa-mk4   check the result against a printer's build volume
@@ -29,8 +29,8 @@ import { colorHex } from '../src/export.js';
 import { referenceFromHtml } from '../src/api-text.js';
 import { fileURLToPath } from 'node:url';
 
-const USAGE = `Usage: nabucad <main.js | project.temen> [options]
-       nabucad add <package> [--into <main.js | project.temen>]
+const USAGE = `Usage: nabucad <main.js | project.nabu> [options]
+       nabucad add <package> [--into <main.js | project.nabu>]
        nabucad api [section | function]
        nabucad eval "<expression or statements>"
        nabucad test [files | folders] [--check] [--strict] [--json]
@@ -40,7 +40,7 @@ A plain script may import sibling files (./lib.js, ./Logo.ttf, ./part.stl); they
 "add" copies a package from the shared catalogue into the project (catalog/<name>/) and adds its import.
 "api" prints the API reference as plain text; "api sweep" or "api edges" prints just the matching section(s); "api --list" the headings.
 "eval" runs a one-line expression (or statements that echo/return) with the whole API available and prints the value.
-"test" builds every main.js, *.temen and script given; in a folder without main.js every script no sibling imports counts. Exit code 1 on failure.
+"test" builds every main.js, *.nabu and script given; in a folder without main.js every script no sibling imports counts. Exit code 1 on failure.
 
 Options:
   -o, --output <file>   Output file; the extension picks the format: .stl or .3mf (default: <script>.stl)
@@ -165,7 +165,7 @@ async function testCommand(opts, log) {
     } else files.push(abs);
   };
   opts.test.forEach(add);
-  if (!files.length) fail('test: no main.js, .temen or script files found');
+  if (!files.length) fail('test: no main.js, .nabu or script files found');
   const results = [];
   for (const file of files) {
     const rel = file.startsWith(process.cwd()) ? file.slice(process.cwd().length + 1) : file;
@@ -299,11 +299,11 @@ async function main() {
   process.exitCode = plate && fitProblems(bounds(parts), plate).length ? 2 : checkFailed ? 3 : 0;
 }
 
-/** nabucad add <name>: fetch the package from the catalogue and vendor it into a folder project or a .temen file. */
+/** nabucad add <name>: fetch the package from the catalogue and vendor it into a folder project or a .nabu file. */
 async function addPackage(name, into, log) {
   const target = resolve(into);
   const isArchive = target.toLowerCase().endsWith(PROJECT_EXT);
-  const res = await fetch(`${CATALOG_URL}packages/${encodeURIComponent(name)}.temen`);
+  const res = await fetch(`${CATALOG_URL}packages/${encodeURIComponent(name)}.nabu`);
   if (!res.ok) fail(`Package "${name}" not found in the catalogue (${res.status}). See ${CATALOG_URL}`);
   const { manifest, project: pkg } = readPackage(new Uint8Array(await res.arrayBuffer()));
   let project;

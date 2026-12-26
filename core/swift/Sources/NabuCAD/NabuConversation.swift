@@ -1,4 +1,4 @@
-// The assistant conversation in a .temen (format 2, core/CONVERSATION.md), packed and read by the core.
+// The assistant conversation in a .nabu (format 2, core/CONVERSATION.md), packed and read by the core.
 //
 //     let entries = try NabuConversation.pack(json: json, blobs: ["k1": main])   // into the archive
 //     if let c = try NabuConversation.unpack(project.extras) { ... c.json, c.blobs }

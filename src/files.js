@@ -1,5 +1,5 @@
 /**
- * Open / save the project as a .temen archive (or open a plain .js script as a new project).
+ * Open / save the project as a .nabu archive (or open a plain .js script as a new project).
  * Uses the File System Access API where available (Chromium) so "Save" can overwrite the
  * opened file; falls back to <input type=file> + download.
  */
@@ -67,7 +67,7 @@ export class FileManager {
     return true;
   }
 
-  /** Build a project from an opened file: .temen archive or a single script. */
+  /** Build a project from an opened file: .nabu archive or a single script. */
   async _load(file) {
     if (file.name.toLowerCase().endsWith(PROJECT_EXT)) return Project.fromZip(new Uint8Array(await file.arrayBuffer()));
     return Project.fromScript(await file.text());

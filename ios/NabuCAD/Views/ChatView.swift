@@ -99,18 +99,18 @@ struct ChatView: View {
                             titleVisibility: .visible, presenting: closing) { w in
             Button("Save") { app.saveAndClose(w.id) }
             Button("Don't Save", role: .destructive) { app.close(w.id, discard: true) }
-        } message: { _ in Text("Closing deletes the app's copy and its conversation; the .temen file stays where it is.") }
+        } message: { _ in Text("Closing deletes the app's copy and its conversation; the .nabu file stays where it is.") }
         .confirmationDialog("\(app.project.fileName) changed since it was opened, in another app or on another device.", isPresented: $app.saveConflict, titleVisibility: .visible) {
             Button("Replace It", role: .destructive) { app.save(force: true) }
             Button("Save a Copy…") { app.conflictCancelled(); app.saveAs() }
             Button("Cancel", role: .cancel) { app.conflictCancelled() }
         }
-        .fileImporter(isPresented: $opening, allowedContentTypes: [.temenProject, .zip]) { result in
+        .fileImporter(isPresented: $opening, allowedContentTypes: [.nabuProject, .zip]) { result in
             guard case .success(let url) = result else { return }
             if app.request?.kind == .open { app.answerRequest(.url(url)) } else { app.open(url: url) }
         }
         .fileExporter(isPresented: Binding(get: { app.saveAsDocument != nil }, set: { if !$0 { app.saveAsDocument = nil; app.saveSheetDismissed() } }),
-                      document: app.saveAsDocument, contentType: .temenProject, defaultFilename: app.project.fileName) { result in
+                      document: app.saveAsDocument, contentType: .nabuProject, defaultFilename: app.project.fileName) { result in
             switch result {
             case .success(let url): app.saved(to: url)
             case .failure(let error): app.saveAsCancelled(); app.report(error)

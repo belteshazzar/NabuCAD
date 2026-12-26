@@ -21,9 +21,8 @@ import { Tabs } from './tabs.js';
 import { whereText } from './trace.js';
 import { initCatalog } from './catalog.js';
 
-// The 'temencad.' storage keys date from before the rename from TemenCAD: changing them would lose what browsers have saved.
-const STORAGE_KEY = 'temencad.project';
-const LEGACY_SCRIPT_KEY = 'temencad.script';
+const STORAGE_KEY = 'nabucad.project';
+const LEGACY_SCRIPT_KEY = 'nabucad.script';
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
   set(key, value) { try { localStorage.setItem(key, value); } catch {} },
@@ -33,7 +32,7 @@ const viewer = new Viewer(document.getElementById('viewport'));
 const consoleEl = document.getElementById('console');
 const busyEl = document.getElementById('busy');
 const busyTimeEl = document.getElementById('busy-time');
-let autorun = store.get('temencad.autorun') !== '0';
+let autorun = store.get('nabucad.autorun') !== '0';
 
 function logLine(text, cls = '') {
   const line = document.createElement('div');
@@ -229,7 +228,7 @@ parts.render();
 // ---- Build plate presets and fit check ----
 const plateItems = document.querySelector('#plate-menu .plate-items');
 let plate = null;
-const loadCustom = () => { try { return JSON.parse(store.get('temencad.plate.custom')); } catch { return null; } };
+const loadCustom = () => { try { return JSON.parse(store.get('nabucad.plate.custom')); } catch { return null; } };
 
 function renderPlateMenu() {
   plateItems.textContent = '';
@@ -274,11 +273,11 @@ async function applyPlate(id, ask = false) {
       const entered = await askPlateSize(dims ?? undefined);
       if (!entered) { renderPlateMenu(); return; }
       dims = entered;
-      store.set('temencad.plate.custom', JSON.stringify(dims));
+      store.set('nabucad.plate.custom', JSON.stringify(dims));
     }
   }
   plate = dims ? { id, w: dims[0], d: dims[1], h: dims[2] } : null;
-  store.set('temencad.plate', id);
+  store.set('nabucad.plate', id);
   renderPlateMenu();
   viewer.setPlate(plate);
   checkFit();
@@ -298,7 +297,7 @@ function checkFit() {
   if (!fits) logLine(`Does not fit ${plate.w}×${plate.d}×${plate.h} plate: ${problems.join(', ')}.`, 'warn');
   return { fits, problems, text: fits ? ', fits the plate' : ', does not fit the plate' };
 }
-applyPlate(store.get('temencad.plate') || 'none');
+applyPlate(store.get('nabucad.plate') || 'none');
 
 // ---- Toolbar and View menu ----
 const runButton = document.getElementById('run');
@@ -335,7 +334,7 @@ function toggleWireframe() {
 }
 function toggleAutorun() {
   autorun = !autorun;
-  store.set('temencad.autorun', autorun ? '1' : '0');
+  store.set('nabucad.autorun', autorun ? '1' : '0');
   reflectAutorun();
   if (autorun) scheduleRun(0);
 }
@@ -455,7 +454,7 @@ function appActions() {
     },
     openProject: async () => {
       if (!(await okToDiscard())) return { done: false, reason: 'the user kept the unsaved changes' };
-      const r = await chat.ask('Choose a NabuCAD project (.temen) or a script (.js) to open.', [
+      const r = await chat.ask('Choose a NabuCAD project (.nabu) or a script (.js) to open.', [
         { label: 'Open…', value: 'open', primary: true, run: () => files.open({ force: true }) }, // unsaved changes were asked about above
         { label: 'Cancel', value: 'cancel' },
       ]);
@@ -509,7 +508,7 @@ function appActions() {
     setPlate: async (id, size) => {
       if (id === 'custom') {
         if (!Array.isArray(size) || size.length !== 3 || !size.every((n) => Number.isFinite(n) && n > 0)) throw new Error('plate custom needs size: [width, depth, height] in mm');
-        store.set('temencad.plate.custom', JSON.stringify(size));
+        store.set('nabucad.plate.custom', JSON.stringify(size));
       }
       if (!PLATES.some((p) => p[0] === id)) throw new Error(`unknown plate "${id}"`);
       await applyPlate(id);

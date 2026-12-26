@@ -114,7 +114,7 @@ export function initCatalog(o) {
   }
   /** `#add=<name>` links from the catalogue site: add that package to the current project. */
   async function addByName(name) {
-    try { await vendorFromCatalog(`packages/${encodeURIComponent(name)}.temen`); }
+    try { await vendorFromCatalog(`packages/${encodeURIComponent(name)}.nabu`); }
     catch (err) { o.log(`Could not add "${name}" from the catalogue: ${err.message}`, 'err'); }
   }
   async function openBrowser() {
@@ -192,17 +192,17 @@ export function initCatalog(o) {
     shareError.hidden = true;
     try {
       if (PUBLISH_URL) {
-        setBusy(`Uploading ${manifest.name}.temen and opening a pull request…`);
+        setBusy(`Uploading ${manifest.name}.nabu and opening a pull request…`);
         const body = new FormData();
         body.append('manifest', JSON.stringify(manifest));
-        body.append('package', new Blob([bytes], { type: 'application/zip' }), `${manifest.name}.temen`);
+        body.append('package', new Blob([bytes], { type: 'application/zip' }), `${manifest.name}.nabu`);
         const res = await fetch(PUBLISH_URL, { method: 'POST', body });
         const out = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(out.error ?? `HTTP ${res.status}`);
         showResult(`Submitted. A maintainer will review the pull request:`, out.pullRequest);
       } else {
-        download(bytes, `${manifest.name}.temen`);
-        showResult(`Downloaded ${manifest.name}.temen. To publish it, fork the catalogue, unzip the package into shapes/${manifest.name}/ and open a pull request:`, CATALOG_REPO_URL);
+        download(bytes, `${manifest.name}.nabu`);
+        showResult(`Downloaded ${manifest.name}.nabu. To publish it, fork the catalogue, unzip the package into shapes/${manifest.name}/ and open a pull request:`, CATALOG_REPO_URL);
       }
     } catch (err) {
       shareError.textContent = err.message; shareError.hidden = false;

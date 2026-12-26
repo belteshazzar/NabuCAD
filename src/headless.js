@@ -83,7 +83,7 @@ export function projectFromDisk(entryPath) {
   return project;
 }
 
-/** Load a .temen archive or a script (with its folder's imports) as a Project. */
+/** Load a .nabu archive or a script (with its folder's imports) as a Project. */
 export function loadProject(path) {
   const p = resolve(path);
   return p.toLowerCase().endsWith(PROJECT_EXT) ? Project.fromZip(readFileSync(p)) : projectFromDisk(p);

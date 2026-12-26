@@ -2,7 +2,7 @@
  * Keeping the conversation across page reloads (IndexedDB). Everything heavy (images, PDFs,
  * attachments, checkpoint file contents) goes into a content-addressed blob store, so a checkpoint
  * per reply costs only the files that changed, and the JSON stays small. The conversation inside a
- * saved .temen is format 2, packed and read by the core (core/CONVERSATION.md; chat.js maps to it).
+ * saved .nabu is format 2, packed and read by the core (core/CONVERSATION.md; chat.js maps to it).
  */
 import { strToU8, strFromU8 } from 'fflate';
 
@@ -131,7 +131,7 @@ export function pruneBlobs(json, store) {
 }
 
 // ---- IndexedDB: the conversation survives a reload ----
-const DB = 'temencad', OBJ = 'kv', KEY = 'chat'; // the name before the rename to NabuCAD, kept so saved chats are found
+const DB = 'nabucad', OBJ = 'kv', KEY = 'chat';
 function openDb() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, 1);

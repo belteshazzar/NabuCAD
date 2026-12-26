@@ -1,5 +1,5 @@
 /*
- * .temen archives: a project as a plain zip, read and written in memory with miniz.
+ * .nabu archives: a project as a plain zip, read and written in memory with miniz.
  *
  * Independent of any NabuCore and of the JavaScript engine, so a host (the Swift app, the native
  * command line tool) can open and save projects without building anything. nabu_archive_read gives

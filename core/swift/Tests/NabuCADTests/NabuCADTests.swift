@@ -72,7 +72,7 @@ final class NabuCADTests: XCTestCase {
         XCTAssertTrue(core.build(script: "return sphere(2)").ok)
     }
 
-    /// core/test/project.temen was written by fflate, as the web app saves projects.
+    /// core/test/project.nabu was written by fflate, as the web app saves projects.
     func testSyntaxCheck() throws {
         let core = try NabuCore()
         XCTAssertNil(core.checkSyntax(name: "main.js", source: "const a = cube(10);\nreturn a;\n"))
@@ -87,7 +87,7 @@ final class NabuCADTests: XCTestCase {
     }
 
     func testReadsAWebProject() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../test/project.temen").standardized
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../test/project.nabu").standardized
         let project = try NabuArchive.readProject(try Data(contentsOf: url))
         XCTAssertEqual(project.files.keys.sorted(), ["main.js", "parts/peg.js"])
         XCTAssertEqual(project.extras.keys.sorted(), [".assistant/chat.json"])
@@ -177,7 +177,7 @@ final class NabuCADTests: XCTestCase {
         """
         let entries = try NabuConversation.pack(json: Data(json.utf8), blobs: ["one": Data("return box(1);".utf8)])
         XCTAssertEqual(entries.count, 3) // the json, the image, main.js
-        // through a whole .temen and back
+        // through a whole .nabu and back
         let archive = try NabuArchive.write(entries.merging(["main.js": Data("return box(1);".utf8)]) { a, _ in a })
         let project = try NabuArchive.readProject(archive)
         let c = try XCTUnwrap(try NabuConversation.unpack(project.extras))

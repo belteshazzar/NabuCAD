@@ -30,4 +30,4 @@ const t = blk.subtract(tagged).bounds(); close(t.center[0], 10, 0.2, 'text at u'
 const a = blk.anchor('spot', [20, 10, 0], [1, 0, 0]);
 const onAnchor = a.emboss(L, a.anchor('spot'), { depth: 1 }).subtract(blk).bounds();
 close(onAnchor.max[0], 21, 1e-9, 'emboss along the anchor direction');
-return [up.translate(-50, 0, 0), tagged, blk.emboss('TEMEN', blk.face('front'), { depth: 1, size: 7 }).translate(50, 0, 0)];
+return [up.translate(-50, 0, 0), tagged, blk.emboss('NABU', blk.face('front'), { depth: 1, size: 7 }).translate(50, 0, 0)];

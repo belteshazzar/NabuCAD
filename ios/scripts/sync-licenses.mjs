@@ -38,7 +38,7 @@ const components = [
     about: 'Tables for case mapping, normalization and regular expression properties in lamassu-js and baru-re are generated from Unicode data.',
     text: read('ios/scripts/licenses/Unicode-LICENSE.txt') },
   { name: 'miniz', license: 'MIT', url: 'https://github.com/richgel999/miniz',
-    about: 'Reads and writes .temen and 3MF archives.', text: read('core/third_party/miniz/LICENSE') },
+    about: 'Reads and writes .nabu and 3MF archives.', text: read('core/third_party/miniz/LICENSE') },
   { name: 'stb_truetype', license: 'MIT or public domain', url: 'https://github.com/nothings/stb',
     about: 'Reads fonts for text and lettering.', text: stbLicense('core/third_party/stb_truetype.h') },
   { name: 'stb_image', license: 'MIT or public domain', url: 'https://github.com/nothings/stb',
