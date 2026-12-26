@@ -1,5 +1,5 @@
 /** The demo script shown on first launch and restored by File → New. */
-export const DEFAULT_SCRIPT = `// TemenCAD kitchen-sink demo — write JavaScript, see the model.
+export const DEFAULT_SCRIPT = `// NabuCAD kitchen-sink demo — write JavaScript, see the model.
 // Units are mm, Y is up, the build plate is y = 0. Click "API" for the full list.
 // Each block below shows one capability; they are spread out on the plate.
 // Dimensions declared up top keep the model parametric: change a number, the model rebuilds.
@@ -135,14 +135,14 @@ place(extrude(rect(14, 10).chamfer(3).subtract(circle(2)), 4), -25, 50, '#8fe3a8
 // 12. Text: 2D text() for engraving, text3d() for raised letters
 if (SHOW_TEXT) {
   const tag = roundedBox(34, 3, 12, 2, { edges: 'vertical' })
-    .subtract(text3d('TemenCAD', { size: TEXT_SIZE, height: 1.2, align: 'center' }).translate(0, 1.5 - 0.6, -2.5));
+    .subtract(text3d('NabuCAD', { size: TEXT_SIZE, height: 1.2, align: 'center' }).translate(0, 1.5 - 0.6, -2.5));
   place(tag, 5, 50, '#ffd27f', 'name tag');
   place(text3d('3D', { size: 12, height: 3, align: 'center', font: 'Nunito Bold' }), 35, 50, '#ff8f8f');
 }
 
 // 12b. Lettering on any face: emboss raises, engrave cuts; text reads correctly from outside
 const tagBlock = box(18, 8, 12).onPlate();
-place(tagBlock.emboss('TEMEN', tagBlock.face('front'), { depth: 0.8, size: 4 }).engrave('v2', tagBlock.face('top'), { depth: 0.5, size: 5 }), 65, 50, '#ffd27f', 'lettered');
+place(tagBlock.emboss('NABU', tagBlock.face('front'), { depth: 0.8, size: 4 }).engrave('v2', tagBlock.face('top'), { depth: 0.5, size: 5 }), 65, 50, '#ffd27f', 'lettered');
 
 // 12c. Gears: a meshing pair with print clearance, and a rack
 const [bigGear, smallGear] = gearPair({ module: 1.5, teeth: [18, 10], thickness: 5, backlash: 0.2, bore: 5 });

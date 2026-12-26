@@ -34,7 +34,7 @@ static void block(uint32_t h[8], const unsigned char *p) {
     h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
 }
 
-void temen_sha256_hex(const void *data, size_t len, char out[65]) {
+void nabu_sha256_hex(const void *data, size_t len, char out[65]) {
     uint32_t h[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
     const unsigned char *p = data;
     size_t full = len / 64;
@@ -59,7 +59,7 @@ void temen_sha256_hex(const void *data, size_t len, char out[65]) {
 
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-char *temen_base64_encode(const void *data, size_t len, size_t *out_len) {
+char *nabu_base64_encode(const void *data, size_t len, size_t *out_len) {
     const unsigned char *p = data;
     size_t n = (len + 2) / 3 * 4;
     char *out = malloc(n + 1);
@@ -89,7 +89,7 @@ static int b64val(char c) {
     return -1;
 }
 
-unsigned char *temen_base64_decode(const char *s, size_t len, size_t *out_len) {
+unsigned char *nabu_base64_decode(const char *s, size_t len, size_t *out_len) {
     while (len && s[len - 1] == '=') len--;
     if (len % 4 == 1) return NULL;
     unsigned char *out = malloc(len / 4 * 3 + 3);

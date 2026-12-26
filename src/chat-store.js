@@ -131,7 +131,7 @@ export function pruneBlobs(json, store) {
 }
 
 // ---- IndexedDB: the conversation survives a reload ----
-const DB = 'temencad', OBJ = 'kv', KEY = 'chat';
+const DB = 'temencad', OBJ = 'kv', KEY = 'chat'; // the name before the rename to NabuCAD, kept so saved chats are found
 function openDb() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, 1);

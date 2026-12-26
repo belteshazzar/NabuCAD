@@ -12,8 +12,8 @@
  * declaration later still agrees with them; one that declared them otherwise would be a compile error,
  * never a silent change.
  */
-#ifndef TEMEN_MANIFOLD_ALLOC_H
-#define TEMEN_MANIFOLD_ALLOC_H
+#ifndef NABU_MANIFOLD_ALLOC_H
+#define NABU_MANIFOLD_ALLOC_H
 #ifdef __cplusplus
 #include <algorithm>
 #include <array>
@@ -51,9 +51,9 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-extern "C" void *temen_geometry_alloc(std::size_t n);
-extern "C" void temen_geometry_free(void *p);
-#define malloc(n) temen_geometry_alloc(n)
-#define free(p) temen_geometry_free(p)
+extern "C" void *nabu_geometry_alloc(std::size_t n);
+extern "C" void nabu_geometry_free(void *p);
+#define malloc(n) nabu_geometry_alloc(n)
+#define free(p) nabu_geometry_free(p)
 #endif
 #endif

@@ -1,4 +1,4 @@
-# TemenEditor
+# NabuEditor
 
 A code editor view for iOS 17+ and macOS 14+, in SwiftUI. It has:
 
@@ -11,13 +11,13 @@ A code editor view for iOS 17+ and macOS 14+, in SwiftUI. It has:
 - the system find bar
 - an undo history per document
 
-It contains nothing specific to TemenCAD: the app supplies the language, the completion entries and the diagnostics. A JavaScript subset is built in (the one [lamassu](../third_party/lamassu-js) runs). The package lives in `editor/` in the TemenCAD repository for now and depends on nothing else there, so it can move to its own repository unchanged.
+It contains nothing specific to NabuCAD: the app supplies the language, the completion entries and the diagnostics. A JavaScript subset is built in (the one [lamassu](../third_party/lamassu-js) runs). The package lives in `editor/` in the NabuCAD repository for now and depends on nothing else there, so it can move to its own repository unchanged.
 
 ## Using it
 
 ```swift
 import SwiftUI
-import TemenEditor
+import NabuEditor
 
 struct ScriptView: View {
     @StateObject var doc = CodeDocument(text: "const plate = box(40, 4, 30);\n")
@@ -66,7 +66,7 @@ struct ScriptView: View {
   - `showsLineNumbers`, `highlightsCurrentLine`, `isEditable`
   - `wrapsLines` (macOS only; iOS always wraps)
   - `showsSymbolBar` (iOS: a row of code symbols, Tab, undo and redo above the keyboard)
-- **`EditorTheme.standard`** follows light and dark appearance. In light mode it uses CodeMirror's default highlight colours, as the TemenCAD web app does; in dark mode it uses One Dark. Change any colour or the font. Give the theme a new `name` to make the editor redraw.
+- **`EditorTheme.standard`** follows light and dark appearance. In light mode it uses CodeMirror's default highlight colours, as the NabuCAD web app does; in dark mode it uses One Dark. Change any colour or the font. Give the theme a new `name` to make the editor redraw.
 
 ## Behaviour
 
@@ -118,9 +118,9 @@ struct ScriptView: View {
 ## Testing
 
 ```sh
-xcodebuild test -scheme TemenEditor-Package -destination 'platform=macOS'   # tokenizer, rules, completion, snippets
-swift build && .build/debug/TemenEditorDemo /tmp/shots [--dark]           # the macOS editor in an offscreen window
-xcodebuild -scheme TemenEditor -destination 'generic/platform=iOS Simulator' build
+xcodebuild test -scheme NabuEditor-Package -destination 'platform=macOS'   # tokenizer, rules, completion, snippets
+swift build && .build/debug/NabuEditorDemo /tmp/shots [--dark]           # the macOS editor in an offscreen window
+xcodebuild -scheme NabuEditor -destination 'generic/platform=iOS Simulator' build
 ```
 
 The demo program types into the real `NSTextView` through its own input methods. It covers:

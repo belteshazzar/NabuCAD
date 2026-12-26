@@ -24,7 +24,7 @@ export async function runScriptCore(files, post) {
     // The core guards against running out of memory and failing in the geometry kernel, but should the
     // wasm module abort anyway, it is unusable: start a fresh one for the next build rather than reuse it.
     runtime = null; started = null;
-    throw new ScriptError(`The TemenCAD core stopped unexpectedly (${err?.message ?? err}); it will restart for the next build`, []);
+    throw new ScriptError(`The NabuCAD core stopped unexpectedly (${err?.message ?? err}); it will restart for the next build`, []);
   }
   for (const m of r.messages) {
     if (m.kind === 'warn') post({ type: 'warn', text: m.text, file: m.file, line: m.line, trace: m.file ? [{ file: m.file, line: m.line }] : [] });
@@ -39,7 +39,7 @@ export async function runScriptCore(files, post) {
 let started = null;
 /** The started runtime, for synchronous callers (the renderer); throws when initCore() has not resolved yet. */
 export function coreRuntime() {
-  if (!started) throw new Error('the TemenCAD core has not started');
+  if (!started) throw new Error('the NabuCAD core has not started');
   return started;
 }
 const remember = (p) => p.then((rt) => { started = rt; return rt; });

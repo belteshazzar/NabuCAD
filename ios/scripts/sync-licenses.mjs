@@ -1,4 +1,4 @@
-// Writes ios/TemenCAD/Resources/licenses.json: the open-source software in the app with each
+// Writes ios/NabuCAD/Resources/licenses.json: the open-source software in the app with each
 // licence's full text, for Settings > Open-source licences. The texts are read from where the code
 // is (the submodules, core/third_party, src/assets); the two that are not in this repository are
 // kept beside this script (Clipper2 is fetched by Manifold's build, the Unicode data is built into
@@ -19,7 +19,7 @@ const stbLicense = (path) => {
 };
 
 const components = [
-  { name: 'TemenCAD', license: 'BSD 2-Clause', url: 'https://github.com/belteshazzar/TemenCAD',
+  { name: 'NabuCAD', license: 'BSD 2-Clause', url: 'https://github.com/belteshazzar/NabuCAD',
     about: 'The modelling core, the editor and this app.', text: read('LICENSE') },
   { name: 'Manifold', license: 'Apache 2.0', url: 'https://github.com/elalish/manifold',
     about: 'The geometry kernel: booleans, hulls, offsets and meshes. Includes a convex hull derived from the public domain work of Antti Kuukka.',
@@ -54,6 +54,6 @@ const components = [
 ];
 
 for (const c of components) if (c.text.length < 200) throw new Error(`${c.name}: the licence text is missing`);
-const out = join(root, 'ios/TemenCAD/Resources/licenses.json');
+const out = join(root, 'ios/NabuCAD/Resources/licenses.json');
 writeFileSync(out, JSON.stringify(components, null, 1) + '\n');
 console.log(`synced licenses.json (${components.length} components)`);

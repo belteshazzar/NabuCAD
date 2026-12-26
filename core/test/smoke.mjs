@@ -208,7 +208,7 @@ if (r.ok) {
 
 // 4g. text and lettering
 r = rt.run({ 'main.js': `
-  const t = text('TemenCAD', { size: 10 });
+  const t = text('NabuCAD', { size: 10 });
   const b = t.bounds();
   echo('text', b.size[0] > 30 && b.size[0] < 60, b.min[1] < 0.5 && b.min[1] > -3, b.max[1] > 6 && b.max[1] < 8.5, t.area() > 50);
   const c = text('ii', { size: 10, align: 'center' }).bounds();

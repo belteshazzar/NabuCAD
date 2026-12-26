@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "temencad.h"
+#include "nabucad.h"
 #include "codec.h"
 #include "json.h"
 
@@ -39,7 +39,7 @@ static char *check_shape(const JNode *root) {
     const JNode *f = json_get(root, "format");
     if (!f) return msg("the conversation has no format number");
     if (f->kind != JN_NUM || strcmp(f->str, "2"))
-        return msg("the conversation is format %s; this version of TemenCAD reads format %d", f->kind == JN_NUM ? f->str : "(not a number)", FORMAT);
+        return msg("the conversation is format %s; this version of NabuCAD reads format %d", f->kind == JN_NUM ? f->str : "(not a number)", FORMAT);
     const JNode *entries = json_get(root, "entries"), *messages = json_get(root, "messages");
     if (!is_array(entries)) return msg("the conversation has no entries array");
     if (!is_array(messages)) return msg("the conversation has no messages array");
@@ -102,7 +102,7 @@ static int is_base64_source(const JNode *o) {
 
 /* ---- packing ---- */
 
-typedef struct { const TemenBlob *src; char hash[65]; } Given;
+typedef struct { const NabuBlob *src; char hash[65]; } Given;
 static int cmp_given(const void *a, const void *b) { return strcmp(((const Given *)a)->src->key, ((const Given *)b)->src->key); }
 
 typedef struct { Given *given; size_t n_given; BlobList out; char *error; } Packer;
@@ -115,7 +115,7 @@ static int pack_node(Packer *pk, JNode *v) {
     if (v->kind != JN_OBJ) return 1;
     int r = json_index(v, "$blob");
     if (r >= 0 && v->items[r].kind == JN_STR) {
-        TemenBlob probe = { v->items[r].str, NULL, 0 };
+        NabuBlob probe = { v->items[r].str, NULL, 0 };
         Given key = { &probe, { 0 } };
         Given *g = pk->n_given ? bsearch(&key, pk->given, pk->n_given, sizeof *pk->given, cmp_given) : NULL;
         if (!g) { pk->error = msg("blob \"%.80s\" is referenced but its bytes were not given", v->items[r].str); return 0; }
@@ -126,10 +126,10 @@ static int pack_node(Packer *pk, JNode *v) {
     int d = json_index(v, "data");
     if (d >= 0 && v->items[d].kind == JN_STR && is_base64_source(v)) {
         size_t len;
-        unsigned char *bytes = temen_base64_decode(v->items[d].str, v->items[d].len, &len);
+        unsigned char *bytes = nabu_base64_decode(v->items[d].str, v->items[d].len, &len);
         if (!bytes) { pk->error = msg("a base64 source holds data that is not base64"); return 0; }
         char hash[65];
-        temen_sha256_hex(bytes, len, hash);
+        nabu_sha256_hex(bytes, len, hash);
         if (!add_blob(&pk->out, hash, bytes, len, 0)) { free(bytes); pk->error = msg("out of memory"); return 0; }
         json_rename(v, (size_t)d, "$blob");
         json_set_string(&v->items[d], hash, 64);
@@ -139,13 +139,13 @@ static int pack_node(Packer *pk, JNode *v) {
     return 1;
 }
 
-void temen_files_free(TemenFile *files, size_t n) {
+void nabu_files_free(NabuFile *files, size_t n) {
     if (!files) return;
     for (size_t i = 0; i < n; i++) { free((void *)files[i].name); free((void *)files[i].data); }
     free(files);
 }
 
-TemenFile *temen_conversation_pack(const char *json, size_t len, const TemenBlob *blobs, size_t n_blobs,
+NabuFile *nabu_conversation_pack(const char *json, size_t len, const NabuBlob *blobs, size_t n_blobs,
                                    size_t *n_out, char **error) {
     if (error) *error = NULL;
     *n_out = 0;
@@ -161,7 +161,7 @@ TemenFile *temen_conversation_pack(const char *json, size_t len, const TemenBlob
         if (!pk.given) { json_free(&root); set_err(error, msg("out of memory")); return NULL; }
         for (size_t i = 0; i < n_blobs; i++) {
             pk.given[i].src = &blobs[i];
-            temen_sha256_hex(blobs[i].data, blobs[i].len, pk.given[i].hash);
+            nabu_sha256_hex(blobs[i].data, blobs[i].len, pk.given[i].hash);
         }
         pk.n_given = n_blobs;
         qsort(pk.given, n_blobs, sizeof *pk.given, cmp_given);
@@ -173,7 +173,7 @@ TemenFile *temen_conversation_pack(const char *json, size_t len, const TemenBlob
     size_t jlen;
     char *text = json_write(&root, &jlen);
     json_free(&root);
-    TemenFile *files = text ? calloc(pk.out.n + 1, sizeof *files) : NULL;
+    NabuFile *files = text ? calloc(pk.out.n + 1, sizeof *files) : NULL;
     if (!files) { free(text); free_blobs(&pk.out); set_err(error, msg("out of memory")); return NULL; }
     files[0].name = strdup(CONV_PATH);
     files[0].data = text;
@@ -192,24 +192,24 @@ TemenFile *temen_conversation_pack(const char *json, size_t len, const TemenBlob
 
 /* ---- unpacking ---- */
 
-struct TemenConversation {
+struct NabuConversation {
     char *json;
     size_t json_len;
-    TemenBlob *blobs;
+    NabuBlob *blobs;
     size_t n_blobs;
 };
 
-typedef struct { const TemenFile *file; int checked; } Stored;
+typedef struct { const NabuFile *file; int checked; } Stored;
 typedef struct { Stored *stored; size_t n_stored; BlobList out; char *error; } Unpacker;
 
-static const TemenFile *stored_blob(Unpacker *u, const char *key) {
+static const NabuFile *stored_blob(Unpacker *u, const char *key) {
     if (strlen(key) != 64) { u->error = msg("blob reference \"%.80s\" is not a SHA-256", key); return NULL; }
     for (size_t i = 0; i < u->n_stored; i++) {
-        const TemenFile *f = u->stored[i].file;
+        const NabuFile *f = u->stored[i].file;
         if (strcmp(f->name + sizeof BLOB_DIR - 1, key)) continue;
         if (!u->stored[i].checked) {
             char hash[65];
-            temen_sha256_hex(f->data, f->len, hash);
+            nabu_sha256_hex(f->data, f->len, hash);
             if (strcmp(hash, key)) { u->error = msg("blob %.16s… is damaged (its contents do not match its name)", key); return NULL; }
             u->stored[i].checked = 1;
         }
@@ -227,11 +227,11 @@ static int unpack_node(Unpacker *u, JNode *v) {
     if (v->kind != JN_OBJ) return 1;
     int r = json_index(v, "$blob");
     if (r >= 0 && v->items[r].kind == JN_STR) {
-        const TemenFile *f = stored_blob(u, v->items[r].str);
+        const NabuFile *f = stored_blob(u, v->items[r].str);
         if (!f) return 0;
         if (is_base64_source(v)) {
             size_t n;
-            char *b64 = temen_base64_encode(f->data, f->len, &n);
+            char *b64 = nabu_base64_encode(f->data, f->len, &n);
             if (!b64) { u->error = msg("out of memory"); return 0; }
             json_rename(v, (size_t)r, "data");
             json_free(&v->items[r]);
@@ -245,9 +245,9 @@ static int unpack_node(Unpacker *u, JNode *v) {
     return 1;
 }
 
-TemenConversation *temen_conversation_unpack(const TemenFile *files, size_t n_files, char **error) {
+NabuConversation *nabu_conversation_unpack(const NabuFile *files, size_t n_files, char **error) {
     if (error) *error = NULL;
-    const TemenFile *conv = NULL;
+    const NabuFile *conv = NULL;
     Unpacker u = { 0 };
     u.stored = calloc(n_files ? n_files : 1, sizeof *u.stored);
     if (!u.stored) { set_err(error, msg("out of memory")); return NULL; }
@@ -269,7 +269,7 @@ TemenConversation *temen_conversation_unpack(const TemenFile *files, size_t n_fi
     free(u.stored);
     if (!ok) { json_free(&root); free_blobs(&u.out); set_err(error, shape ? shape : u.error); return NULL; }
 
-    TemenConversation *c = calloc(1, sizeof *c);
+    NabuConversation *c = calloc(1, sizeof *c);
     if (c) c->json = json_write(&root, &c->json_len);
     json_free(&root);
     if (c && c->json && (c->blobs = calloc(u.out.n ? u.out.n : 1, sizeof *c->blobs))) {
@@ -288,14 +288,14 @@ TemenConversation *temen_conversation_unpack(const TemenFile *files, size_t n_fi
     return NULL;
 }
 
-const char *temen_conversation_json(const TemenConversation *c, size_t *len) {
+const char *nabu_conversation_json(const NabuConversation *c, size_t *len) {
     if (len) *len = c->json_len;
     return c->json;
 }
-size_t temen_conversation_blob_count(const TemenConversation *c) { return c->n_blobs; }
-const TemenBlob *temen_conversation_blob(const TemenConversation *c, size_t i) { return i < c->n_blobs ? &c->blobs[i] : NULL; }
+size_t nabu_conversation_blob_count(const NabuConversation *c) { return c->n_blobs; }
+const NabuBlob *nabu_conversation_blob(const NabuConversation *c, size_t i) { return i < c->n_blobs ? &c->blobs[i] : NULL; }
 
-void temen_conversation_free(TemenConversation *c) {
+void nabu_conversation_free(NabuConversation *c) {
     if (!c) return;
     for (size_t i = 0; i < c->n_blobs; i++) { free((void *)c->blobs[i].key); free((void *)c->blobs[i].data); }
     free(c->blobs);

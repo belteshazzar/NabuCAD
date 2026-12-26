@@ -31,9 +31,9 @@
 
 #include "compat.h"
 #include "host.h"
-#include "fonts_gen.h" /* the bundled fonts: TEMEN_BUNDLED_FONTS[] of { name, bytes, len } */
+#include "fonts_gen.h" /* the bundled fonts: NABU_BUNDLED_FONTS[] of { name, bytes, len } */
 
-#define CORE() ((TemenCore *)js_context_userdata(ctx))
+#define CORE() ((NabuCore *)js_context_userdata(ctx))
 #define NUM(i) (((i) < argc && js_is_number(args[i])) ? js_get_number(args[i]) : 0.0)
 #define THROW(v) do { *result = (v); return false; } while (0)
 
@@ -47,24 +47,24 @@ static void font_key(const char *name, char *out, size_t cap) {
     out[n] = 0;
 }
 
-static TemenFont *find_font(TemenCore *core, const char *name) {
+static NabuFont *find_font(NabuCore *core, const char *name) {
     char k[256];
     font_key(name, k, sizeof k);
     for (size_t i = 0; i < core->n_fonts; i++) if (strcmp(core->fonts[i].key, k) == 0) return &core->fonts[i];
     return NULL;
 }
 
-static bool add_font(TemenCore *core, const char *name, const uint8_t *data, size_t len, bool project) {
+static bool add_font(NabuCore *core, const char *name, const uint8_t *data, size_t len, bool project) {
     char k[256];
     font_key(name, k, sizeof k);
     for (size_t i = 0; i < core->n_fonts; i++) if (strcmp(core->fonts[i].key, k) == 0) { core->fonts[i].data = data; core->fonts[i].len = len; core->fonts[i].parsed = false; core->fonts[i].project = project; return true; }
     if (core->n_fonts == core->cap_fonts) {
         size_t cap = core->cap_fonts ? core->cap_fonts * 2 : 8;
-        TemenFont *n = realloc(core->fonts, cap * sizeof *n);
+        NabuFont *n = realloc(core->fonts, cap * sizeof *n);
         if (!n) return false;
         core->fonts = n; core->cap_fonts = cap;
     }
-    TemenFont *f = &core->fonts[core->n_fonts++];
+    NabuFont *f = &core->fonts[core->n_fonts++];
     memset(f, 0, sizeof *f);
     f->name = strdup(name);
     snprintf(f->key, sizeof f->key, "%s", k);
@@ -72,14 +72,14 @@ static bool add_font(TemenCore *core, const char *name, const uint8_t *data, siz
     return f->name != NULL;
 }
 
-bool temen_fonts_init(TemenCore *core) {
-    for (size_t i = 0; i < TEMEN_BUNDLED_FONT_COUNT; i++)
-        if (!add_font(core, TEMEN_BUNDLED_FONTS[i].name, TEMEN_BUNDLED_FONTS[i].bytes, TEMEN_BUNDLED_FONTS[i].len, false)) return false;
+bool nabu_fonts_init(NabuCore *core) {
+    for (size_t i = 0; i < NABU_BUNDLED_FONT_COUNT; i++)
+        if (!add_font(core, NABU_BUNDLED_FONTS[i].name, NABU_BUNDLED_FONTS[i].bytes, NABU_BUNDLED_FONTS[i].len, false)) return false;
     return true;
 }
 
 /* Project fonts come and go with the run; the bundled ones stay. */
-void temen_fonts_set_project(TemenCore *core, const TemenHostFile *files, size_t n_files) {
+void nabu_fonts_set_project(NabuCore *core, const NabuHostFile *files, size_t n_files) {
     size_t keep = 0;
     for (size_t i = 0; i < core->n_fonts; i++) {
         if (core->fonts[i].project) { free(core->fonts[i].name); free(core->fonts[i].info); continue; }
@@ -89,17 +89,17 @@ void temen_fonts_set_project(TemenCore *core, const TemenHostFile *files, size_t
     for (size_t i = 0; i < n_files; i++) {
         const char *n = files[i].name;
         size_t l = strlen(n);
-        if (l > 4 && (temen_strcasecmp(n + l - 4, ".ttf") == 0 || temen_strcasecmp(n + l - 4, ".otf") == 0)) add_font(core, n, files[i].data, files[i].len, true);
+        if (l > 4 && (nabu_strcasecmp(n + l - 4, ".ttf") == 0 || nabu_strcasecmp(n + l - 4, ".otf") == 0)) add_font(core, n, files[i].data, files[i].len, true);
     }
 }
 
-void temen_fonts_free(TemenCore *core) {
+void nabu_fonts_free(NabuCore *core) {
     for (size_t i = 0; i < core->n_fonts; i++) { free(core->fonts[i].name); free(core->fonts[i].info); }
     free(core->fonts);
     core->fonts = NULL; core->n_fonts = core->cap_fonts = 0;
 }
 
-static stbtt_fontinfo *font_info(TemenFont *f) {
+static stbtt_fontinfo *font_info(NabuFont *f) {
     if (f->parsed) return f->info;
     if (!f->info) f->info = calloc(1, sizeof(stbtt_fontinfo));
     if (!f->info) return NULL;
@@ -223,7 +223,7 @@ static double font_scale(stbtt_fontinfo *info, double size) {
     return size / units_per_em;
 }
 
-static void unknown_font_message(TemenCore *core, const char *fname, char *msg, size_t cap) {
+static void unknown_font_message(NabuCore *core, const char *fname, char *msg, size_t cap) {
     size_t n = (size_t)snprintf(msg, cap, "Unknown font \"%s\". Available: ", fname ? fname : "");
     for (size_t i = 0; i < core->n_fonts && n < cap - 1; i++) n += (size_t)snprintf(msg + n, cap - n, "%s%s", i ? ", " : "", core->fonts[i].name);
 }
@@ -231,26 +231,26 @@ static void unknown_font_message(TemenCore *core, const char *fname, char *msg, 
 /* textOutlines(str, font, size, align, letterSpacing, kerning, curveSegments) -> { rings: [[[x, y], ...]], width } */
 static bool n_text_outlines(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 7 || !js_is_string(args[0]) || !js_is_string(args[1])) THROW(temen_type_error(core, "__cad.textOutlines: bad arguments"));
-    char *fname = temen_value_to_utf8(core, args[1]);
-    TemenFont *f = fname ? find_font(core, fname) : NULL;
+    NabuCore *core = CORE();
+    if (argc < 7 || !js_is_string(args[0]) || !js_is_string(args[1])) THROW(nabu_type_error(core, "__cad.textOutlines: bad arguments"));
+    char *fname = nabu_value_to_utf8(core, args[1]);
+    NabuFont *f = fname ? find_font(core, fname) : NULL;
     if (!f) { char msg[512]; unknown_font_message(core, fname, msg, sizeof msg); free(fname); THROW(error_plain(core, msg)); }
     free(fname);
     stbtt_fontinfo *info = font_info(f);
-    if (!info) THROW(temen_range_error(core, "font file could not be parsed"));
+    if (!info) THROW(nabu_range_error(core, "font file could not be parsed"));
     double size = NUM(2);
     int align = (int)NUM(3);
     int steps = (int)NUM(6); if (steps < 1) steps = 1;
     size_t slen, ng;
     const uint16_t *su = js_string_units(args[0], &slen);
     int *glyphs = glyphs_of_utf16(info, su, slen, &ng);
-    if (!glyphs) THROW(temen_range_error(core, "out of memory"));
+    if (!glyphs) THROW(nabu_range_error(core, "out of memory"));
     Rings rs = {0};
     double width = 0;
     bool ok = layout(info, glyphs, ng, font_scale(info, size), size, align, NUM(4), NUM(5) != 0, steps, &rs, &width);
     free(glyphs);
-    if (!ok) { rings_free(&rs); THROW(temen_range_error(core, "out of memory")); }
+    if (!ok) { rings_free(&rs); THROW(nabu_range_error(core, "out of memory")); }
     JsValue obj = js_object_new(ctx); js_gc_protect(core->vm, &obj); /* rooted before the next allocation */
     JsValue arr = js_array_new(ctx, (uint32_t)rs.n); js_gc_protect(core->vm, &arr);
     ok = !js_is_undefined(obj) && !js_is_undefined(arr);
@@ -271,24 +271,24 @@ static bool n_text_outlines(JsContext *ctx, JsValue this_val, const JsValue *arg
         if (ok) ok = js_array_push(core->vm, arr, ring);
         js_gc_unprotect(core->vm, &ring);
     }
-    if (ok) ok = temen_object_set(core, obj, "rings", arr) && temen_object_set(core, obj, "width", js_number(width));
+    if (ok) ok = nabu_object_set(core, obj, "rings", arr) && nabu_object_set(core, obj, "width", js_number(width));
     js_gc_unprotect(core->vm, &arr); js_gc_unprotect(core->vm, &obj);
     rings_free(&rs);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = obj;
     return true;
 }
 
-/* Host entry (temencad.h): the same outlines as JSON, for a host drawing labels. */
-const char *temen_text_outlines(TemenCore *core, const char *text, const char *font, double size, int align,
+/* Host entry (nabucad.h): the same outlines as JSON, for a host drawing labels. */
+const char *nabu_text_outlines(NabuCore *core, const char *text, const char *font, double size, int align,
                                 double letter_spacing, int kerning, int curve_segments) {
     free(core->scratch_text); core->scratch_text = NULL;
-    TemenFont *f = find_font(core, font);
+    NabuFont *f = find_font(core, font);
     if (!f) { char msg[512]; unknown_font_message(core, font, msg, sizeof msg); free(core->error); core->error = strdup(msg); return NULL; }
     stbtt_fontinfo *info = font_info(f);
     if (!info) { free(core->error); core->error = strdup("font file could not be parsed"); return NULL; }
     size_t slen, ng;
-    uint16_t *su = temen_utf8_to_utf16(text, strlen(text), &slen);
+    uint16_t *su = nabu_utf8_to_utf16(text, strlen(text), &slen);
     int *glyphs = su ? glyphs_of_utf16(info, su, slen, &ng) : NULL;
     free(su);
     if (!glyphs) return NULL;
@@ -321,30 +321,30 @@ const char *temen_text_outlines(TemenCore *core, const char *text, const char *f
 /* fontNames() -> ['Inter', ...] bundled and project fonts */
 static bool n_font_names(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val; (void)args; (void)argc;
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     JsValue arr = js_array_new(ctx, (uint32_t)core->n_fonts);
-    if (js_is_undefined(arr)) THROW(temen_range_error(core, "out of memory"));
+    if (js_is_undefined(arr)) THROW(nabu_range_error(core, "out of memory"));
     js_gc_protect(core->vm, &arr);
     bool ok = true;
     for (size_t i = 0; i < core->n_fonts && ok; i++) {
-        JsValue name = temen_string(core, core->fonts[i].name, strlen(core->fonts[i].name));
+        JsValue name = nabu_string(core, core->fonts[i].name, strlen(core->fonts[i].name));
         js_gc_protect(core->vm, &name); /* rooted across the push, which may grow the array */
         ok = js_is_string(name) && js_array_push(core->vm, arr, name);
         js_gc_unprotect(core->vm, &name);
     }
     js_gc_unprotect(core->vm, &arr);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = arr;
     return true;
 }
 
-bool temen_install_text(TemenCore *core, JsValue ns) {
+bool nabu_install_text(NabuCore *core, JsValue ns) {
     static const struct { const char *name; JsNativeFn fn; } entries[] = { { "textOutlines", n_text_outlines }, { "fontNames", n_font_names } };
     for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
         JsValue fn = js_native_new(core->ctx, entries[i].name, entries[i].fn, NULL);
         if (js_is_undefined(fn)) return false;
         core->slot_a = fn;
-        if (!temen_object_set(core, ns, entries[i].name, fn)) return false;
+        if (!nabu_object_set(core, ns, entries[i].name, fn)) return false;
     }
     return true;
 }

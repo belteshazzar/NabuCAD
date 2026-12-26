@@ -26,24 +26,24 @@
 #include "compat.h"
 #include "host.h"
 
-#define CORE() ((TemenCore *)js_context_userdata(ctx))
+#define CORE() ((NabuCore *)js_context_userdata(ctx))
 #define THROW(v) do { *result = (v); return false; } while (0)
 
-static const TemenHostFile *named_file(JsContext *ctx, const JsValue *args, int argc, const char *fn, JsValue *result) {
-    TemenCore *core = CORE();
-    if (argc < 1 || !js_is_string(args[0])) { *result = temen_type_error(core, "__cad: expected a file name"); return NULL; }
-    char *name = temen_value_to_utf8(core, args[0]);
-    const TemenHostFile *f = name ? temen_find_file(core, name) : NULL;
+static const NabuHostFile *named_file(JsContext *ctx, const JsValue *args, int argc, const char *fn, JsValue *result) {
+    NabuCore *core = CORE();
+    if (argc < 1 || !js_is_string(args[0])) { *result = nabu_type_error(core, "__cad: expected a file name"); return NULL; }
+    char *name = nabu_value_to_utf8(core, args[0]);
+    const NabuHostFile *f = name ? nabu_find_file(core, name) : NULL;
     if (!f) {
         char msg[300];
         snprintf(msg, sizeof msg, "%s: no file \"%s\" in the project", fn, name ? name : "");
-        *result = temen_plain_error(core, msg);
+        *result = nabu_plain_error(core, msg);
     }
     free(name);
     return f;
 }
 
-static bool push_numbers(TemenCore *core, JsValue arr, const double *v, size_t n) {
+static bool push_numbers(NabuCore *core, JsValue arr, const double *v, size_t n) {
     for (size_t i = 0; i < n; i++) if (!js_array_push(core->vm, arr, js_number(v[i]))) return false;
     return true;
 }
@@ -51,19 +51,19 @@ static bool push_numbers(TemenCore *core, JsValue arr, const double *v, size_t n
 /* decodeImage(name) */
 static bool n_decode_image(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    const TemenHostFile *f = named_file(ctx, args, argc, "image", result);
+    NabuCore *core = CORE();
+    const NabuHostFile *f = named_file(ctx, args, argc, "image", result);
     if (!f) return false;
     int w = 0, h = 0, comp = 0;
     unsigned char *rgba = stbi_load_from_memory(f->data, (int)f->len, &w, &h, &comp, 4);
     if (!rgba) {
         char msg[300];
         snprintf(msg, sizeof msg, "Cannot read image %s: %s", f->name, stbi_failure_reason());
-        THROW(temen_plain_error(core, msg));
+        THROW(nabu_plain_error(core, msg));
     }
     size_t n = (size_t)w * (size_t)h;
     double *gray = malloc((n ? n : 1) * sizeof *gray);
-    if (!gray) { stbi_image_free(rgba); THROW(temen_range_error(core, "out of memory")); }
+    if (!gray) { stbi_image_free(rgba); THROW(nabu_range_error(core, "out of memory")); }
     for (size_t i = 0; i < n; i++) {
         const unsigned char *p = rgba + i * 4;
         /* float arithmetic in the same order as GrayImage.fromRGBA, stored as the float32 the app keeps */
@@ -76,10 +76,10 @@ static bool n_decode_image(JsContext *ctx, JsValue this_val, const JsValue *args
     JsValue arr = js_array_new(ctx, (uint32_t)n); js_gc_protect(core->vm, &arr);
     bool ok = !js_is_undefined(obj) && !js_is_undefined(arr);
     if (ok) ok = push_numbers(core, arr, gray, n);
-    if (ok) ok = temen_object_set(core, obj, "width", js_number(w)) && temen_object_set(core, obj, "height", js_number(h)) && temen_object_set(core, obj, "gray", arr);
+    if (ok) ok = nabu_object_set(core, obj, "width", js_number(w)) && nabu_object_set(core, obj, "height", js_number(h)) && nabu_object_set(core, obj, "gray", arr);
     js_gc_unprotect(core->vm, &arr); js_gc_unprotect(core->vm, &obj);
     free(gray);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = obj;
     return true;
 }
@@ -90,14 +90,14 @@ static float rd_f32(const uint8_t *p) { uint32_t u = (uint32_t)p[0] | ((uint32_t
 static uint32_t rd_u32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 
 /* The raw triangle vertices (9 floats per facet), binary or ASCII. */
-static float *stl_raw(const TemenHostFile *f, size_t *n_floats, const char **err) {
+static float *stl_raw(const NabuHostFile *f, size_t *n_floats, const char **err) {
     const uint8_t *b = f->data;
     size_t len = f->len;
     bool ascii = false;
     {
         size_t i = 0;
         while (i < len && isspace(b[i])) i++;
-        if (i + 5 <= len && temen_strncasecmp((const char *)b + i, "solid", 5) == 0) {
+        if (i + 5 <= len && nabu_strncasecmp((const char *)b + i, "solid", 5) == 0) {
             bool binary = len >= 84 && len == 84 + (size_t)rd_u32(b + 80) * 50;
             ascii = !binary;
         }
@@ -118,7 +118,7 @@ static float *stl_raw(const TemenHostFile *f, size_t *n_floats, const char **err
     if (!out) { *err = "out of memory"; return NULL; }
     const char *s = (const char *)b, *end = s + len;
     while (s < end) {
-        const char *v = temen_memmem(s, (size_t)(end - s), "vertex", 6);
+        const char *v = nabu_memmem(s, (size_t)(end - s), "vertex", 6);
         if (!v) break;
         s = v + 6;
         if (n + 3 > cap) { cap *= 2; float *o = realloc(out, cap * sizeof *o); if (!o) { free(out); *err = "out of memory"; return NULL; } out = o; }
@@ -134,20 +134,20 @@ static float *stl_raw(const TemenHostFile *f, size_t *n_floats, const char **err
 /* parseSTL(name) */
 static bool n_parse_stl(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    const TemenHostFile *f = named_file(ctx, args, argc, "mesh", result);
+    NabuCore *core = CORE();
+    const NabuHostFile *f = named_file(ctx, args, argc, "mesh", result);
     if (!f) return false;
     const char *err = NULL;
     size_t nf = 0;
     float *raw = stl_raw(f, &nf, &err);
-    if (!raw) THROW(temen_plain_error(core, err));
+    if (!raw) THROW(nabu_plain_error(core, err));
     size_t nv = nf / 3;
     /* weld by exact position with a hash table; Z-up -> Y-up */
     size_t cap = 1; while (cap < nv * 2) cap <<= 1;
     int32_t *slots = malloc(cap * sizeof *slots);
     double *pos = malloc((nv * 3 + 1) * sizeof *pos);
     double *tri = malloc((nv + 1) * sizeof *tri);
-    if (!slots || !pos || !tri) { free(raw); free(slots); free(pos); free(tri); THROW(temen_range_error(core, "out of memory")); }
+    if (!slots || !pos || !tri) { free(raw); free(slots); free(pos); free(tri); THROW(nabu_range_error(core, "out of memory")); }
     for (size_t i = 0; i < cap; i++) slots[i] = -1;
     size_t np = 0;
     for (size_t i = 0; i < nv; i++) {
@@ -171,10 +171,10 @@ static bool n_parse_stl(JsContext *ctx, JsValue this_val, const JsValue *args, i
     JsValue tarr = js_array_new(ctx, (uint32_t)nv); js_gc_protect(core->vm, &tarr);
     bool ok = !js_is_undefined(obj) && !js_is_undefined(parr) && !js_is_undefined(tarr);
     if (ok) ok = push_numbers(core, parr, pos, np * 3) && push_numbers(core, tarr, tri, nv);
-    if (ok) ok = temen_object_set(core, obj, "positions", parr) && temen_object_set(core, obj, "triangles", tarr);
+    if (ok) ok = nabu_object_set(core, obj, "positions", parr) && nabu_object_set(core, obj, "triangles", tarr);
     js_gc_unprotect(core->vm, &tarr); js_gc_unprotect(core->vm, &parr); js_gc_unprotect(core->vm, &obj);
     free(pos); free(tri);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = obj;
     return true;
 }
@@ -182,22 +182,22 @@ static bool n_parse_stl(JsContext *ctx, JsValue this_val, const JsValue *args, i
 /* readText(name): a project file's contents as a string (SVG drawings) */
 static bool n_read_text(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    const TemenHostFile *f = named_file(ctx, args, argc, "file", result);
+    NabuCore *core = CORE();
+    const NabuHostFile *f = named_file(ctx, args, argc, "file", result);
     if (!f) return false;
-    JsValue s = temen_string(core, (const char *)f->data, f->len);
-    if (js_is_undefined(s)) THROW(temen_range_error(core, "out of memory"));
+    JsValue s = nabu_string(core, (const char *)f->data, f->len);
+    if (js_is_undefined(s)) THROW(nabu_range_error(core, "out of memory"));
     *result = s;
     return true;
 }
 
-bool temen_install_assets(TemenCore *core, JsValue ns) {
+bool nabu_install_assets(NabuCore *core, JsValue ns) {
     static const struct { const char *name; JsNativeFn fn; } entries[] = { { "decodeImage", n_decode_image }, { "parseSTL", n_parse_stl }, { "readText", n_read_text } };
     for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
         JsValue fn = js_native_new(core->ctx, entries[i].name, entries[i].fn, NULL);
         if (js_is_undefined(fn)) return false;
         core->slot_a = fn;
-        if (!temen_object_set(core, ns, entries[i].name, fn)) return false;
+        if (!nabu_object_set(core, ns, entries[i].name, fn)) return false;
     }
     return true;
 }

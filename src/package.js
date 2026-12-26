@@ -73,7 +73,7 @@ export function readPackage(bytes) {
 }
 
 /** The header written into each vendored script so its origin and license are visible. */
-const vendorHeader = (m, file) => `// ${file} — from the TemenCAD catalogue: ${m.name}@${m.version} (${m.title}) by ${m.author}, ${m.license}\n`;
+const vendorHeader = (m, file) => `// ${file} — from the NabuCAD catalogue: ${m.name}@${m.version} (${m.title}) by ${m.author}, ${m.license}\n`;
 
 /**
  * Copy a package into `project` under catalog/<name>/ (the demo main.js becomes demo.js) and return

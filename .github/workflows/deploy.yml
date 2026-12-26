@@ -32,8 +32,8 @@ jobs:
       - run: npm run core:wasm
       - run: npm run build
         env:
-          # Project site lives at https://<user>.github.io/TemenCAD/
-          BASE_PATH: /TemenCAD/
+          # Project site lives at https://<user>.github.io/NabuCAD/
+          BASE_PATH: /NabuCAD/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

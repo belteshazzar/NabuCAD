@@ -21,6 +21,7 @@ import { Tabs } from './tabs.js';
 import { whereText } from './trace.js';
 import { initCatalog } from './catalog.js';
 
+// The 'temencad.' storage keys date from before the rename from TemenCAD: changing them would lose what browsers have saved.
 const STORAGE_KEY = 'temencad.project';
 const LEGACY_SCRIPT_KEY = 'temencad.script';
 const store = {
@@ -61,7 +62,7 @@ function loadProject() {
   } catch {}
   return Project.fromScript(DEFAULT_SCRIPT);
 }
-/** A script in the URL (#script=…, as the product site's "Open in TemenCAD" links use) opens as a new, unsaved project. */
+/** A script in the URL (#script=…, as the product site's "Open in NabuCAD" links use) opens as a new, unsaved project. */
 function projectFromHash() {
   const m = location.hash.match(/^#script=(.+)$/);
   if (!m) return null;
@@ -126,7 +127,7 @@ const files = new FileManager({
     run();
   },
   fileInput: document.getElementById('file-input'),
-  onChange: (f) => { document.title = `${f.dirty ? '• ' : ''}${f.name} — TemenCAD`; },
+  onChange: (f) => { document.title = `${f.dirty ? '• ' : ''}${f.name} — NabuCAD`; },
   extras: () => chat?.archive() ?? null,
   extrasToken: () => chat?.token() ?? '',
 });
@@ -454,7 +455,7 @@ function appActions() {
     },
     openProject: async () => {
       if (!(await okToDiscard())) return { done: false, reason: 'the user kept the unsaved changes' };
-      const r = await chat.ask('Choose a TemenCAD project (.temen) or a script (.js) to open.', [
+      const r = await chat.ask('Choose a NabuCAD project (.temen) or a script (.js) to open.', [
         { label: 'Open…', value: 'open', primary: true, run: () => files.open({ force: true }) }, // unsaved changes were asked about above
         { label: 'Cancel', value: 'cancel' },
       ]);
@@ -553,7 +554,7 @@ const catalog = initCatalog({
   log: logLine,
 });
 
-// A catalogue "Add in TemenCAD" link (#add=<name>) adds that package to the open project.
+// A catalogue "Add in NabuCAD" link (#add=<name>) adds that package to the open project.
 {
   const m = location.hash.match(/^#add=(.+)$/);
   if (m) { history.replaceState(null, '', location.pathname + location.search); catalog.addByName(decodeURIComponent(m[1])); }

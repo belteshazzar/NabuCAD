@@ -7,7 +7,7 @@
 # Run after changing any of them or a dependency (and commit the copies, so the iOS build needs no Node).
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-DEST="$ROOT/ios/TemenCAD/Resources"
+DEST="$ROOT/ios/NabuCAD/Resources"
 (cd "$ROOT" && node scripts/api-text.mjs >/dev/null)
 cp "$ROOT/public/api.txt" "$DEST/api.txt"
 cp "$ROOT/public/api-catalog.json" "$DEST/api-catalog.json"

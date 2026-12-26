@@ -2,11 +2,11 @@
  * The core's pointing and measuring (core/src/pick.c) against the web app's (src/pick-geometry.js),
  * word for word: every test script, the image and SVG projects and the demo are built once (the
  * WebAssembly core gives the same meshes as the native one, see core:export); about N triangles of
- * every part are picked by the native tool (temencore --pick N) and by the JavaScript module, and the
+ * every part are picked by the native tool (nabucore --pick N) and by the JavaScript module, and the
  * surface's triangles, label and description must match, as must the measurement from each sampled
  * triangle to the next (points: triangle centroids).
  *
- *   node core/test/pick-parity.mjs [path/to/temencore] [N]
+ *   node core/test/pick-parity.mjs [path/to/nabucore] [N]
  */
 import { execFileSync } from 'node:child_process';
 import { readdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -17,9 +17,9 @@ import { topology, surfaceAt, shortLabel, describeSurface, measureBetween } from
 import { DEFAULT_SCRIPT } from '../../src/default-script.js';
 
 const root = resolve(import.meta.dirname, '../..');
-const bin = resolve(process.argv[2] ?? join(root, 'build/native/temencore'));
+const bin = resolve(process.argv[2] ?? join(root, 'build/native/nabucore'));
 const samples = Number(process.argv[3] ?? 60);
-const dir = mkdtempSync(join(tmpdir(), 'temen-pick-'));
+const dir = mkdtempSync(join(tmpdir(), 'nabu-pick-'));
 const demo = join(dir, 'demo.js');
 writeFileSync(demo, DEFAULT_SCRIPT);
 const inputs = [

@@ -17,16 +17,16 @@
 #include "compat.h"
 #include "host.h"
 #include "lamassu_compile.h"
-#include "temencad.h"
+#include "nabucad.h"
 
 #include "prelude_js.h"       /* generated from prelude.js at build time */
 
 #define ENTRY "main.js"
-#define PRELUDE_SPEC "temencad:prelude"
+#define PRELUDE_SPEC "nabucad:prelude"
 
 /* ---------------------------------------------------------------- strings */
 
-uint16_t *temen_utf8_to_utf16(const char *s, size_t len, size_t *out_len) {
+uint16_t *nabu_utf8_to_utf16(const char *s, size_t len, size_t *out_len) {
     uint16_t *out = malloc((len + 1) * sizeof *out); /* UTF-16 never needs more units than UTF-8 bytes */
     if (!out) return NULL;
     size_t n = 0;
@@ -55,7 +55,7 @@ uint16_t *temen_utf8_to_utf16(const char *s, size_t len, size_t *out_len) {
     return out;
 }
 
-char *temen_utf16_to_utf8(const uint16_t *u, size_t len) {
+char *nabu_utf16_to_utf8(const uint16_t *u, size_t len) {
     char *out = malloc(len * 3 + 1);
     if (!out) return NULL;
     size_t n = 0;
@@ -74,15 +74,15 @@ char *temen_utf16_to_utf8(const uint16_t *u, size_t len) {
     return out;
 }
 
-char *temen_value_to_utf8(TemenCore *core, JsValue v) {
+char *nabu_value_to_utf8(NabuCore *core, JsValue v) {
     JsValue s = js_to_string(core->ctx, v);
     size_t n;
     const uint16_t *u = js_string_units(s, &n);
     if (!u) return strdup("");
-    return temen_utf16_to_utf8(u, n);
+    return nabu_utf16_to_utf8(u, n);
 }
 
-JsValue temen_atom(TemenCore *core, const char *ascii) {
+JsValue nabu_atom(NabuCore *core, const char *ascii) {
     uint16_t buf[256];
     size_t n = strlen(ascii);
     if (n > 256) n = 256;
@@ -90,17 +90,17 @@ JsValue temen_atom(TemenCore *core, const char *ascii) {
     return js_atom(core->vm, buf, n);
 }
 
-JsValue temen_string(TemenCore *core, const char *utf8, size_t len) {
+JsValue nabu_string(NabuCore *core, const char *utf8, size_t len) {
     size_t n;
-    uint16_t *u = temen_utf8_to_utf16(utf8, len, &n);
+    uint16_t *u = nabu_utf8_to_utf16(utf8, len, &n);
     if (!u) return js_undefined();
     JsValue s = js_string_new(core->vm, u, n);
     free(u);
     return s;
 }
 
-bool temen_object_set(TemenCore *core, JsValue obj, const char *name, JsValue value) {
-    JsValue key = temen_atom(core, name);
+bool nabu_object_set(NabuCore *core, JsValue obj, const char *name, JsValue value) {
+    JsValue key = nabu_atom(core, name);
     if (!js_is_string(key)) return false;
     js_gc_protect(core->vm, &key);
     js_gc_protect(core->vm, &value);
@@ -111,11 +111,11 @@ bool temen_object_set(TemenCore *core, JsValue obj, const char *name, JsValue va
 }
 
 /* Error values to throw from a native; the messages are ASCII or UTF-8 that happens to be ASCII (file names, numbers). */
-JsValue temen_type_error(TemenCore *core, const char *msg) { return js_error_new_ascii(core->ctx, JS_ERROR_TYPE, msg); }
-JsValue temen_range_error(TemenCore *core, const char *msg) { return js_error_new_ascii(core->ctx, JS_ERROR_RANGE, msg); }
-JsValue temen_plain_error(TemenCore *core, const char *msg) {
+JsValue nabu_type_error(NabuCore *core, const char *msg) { return js_error_new_ascii(core->ctx, JS_ERROR_TYPE, msg); }
+JsValue nabu_range_error(NabuCore *core, const char *msg) { return js_error_new_ascii(core->ctx, JS_ERROR_RANGE, msg); }
+JsValue nabu_plain_error(NabuCore *core, const char *msg) {
     size_t n;
-    uint16_t *u = temen_utf8_to_utf16(msg, strlen(msg), &n); /* file names in messages may not be ASCII */
+    uint16_t *u = nabu_utf8_to_utf16(msg, strlen(msg), &n); /* file names in messages may not be ASCII */
     if (!u) return js_undefined();
     JsValue e = js_error_new_utf16(core->ctx, JS_ERROR_PLAIN, u, n);
     free(u);
@@ -124,22 +124,22 @@ JsValue temen_plain_error(TemenCore *core, const char *msg) {
 
 /* --------------------------------------------------------------- messages */
 
-void temen_message(TemenCore *core, TemenMessageKind kind, const char *text, const char *file, int line) {
+void nabu_message(NabuCore *core, NabuMessageKind kind, const char *text, const char *file, int line) {
     if (core->message_fn) core->message_fn(core->message_ud, kind, text, file, line);
 }
 
-static void set_error(TemenCore *core, const char *msg, const char *file, int line) {
+static void set_error(NabuCore *core, const char *msg, const char *file, int line) {
     free(core->error); free(core->error_file);
     core->error = strdup(msg);
     core->error_file = file ? strdup(file) : NULL;
     core->error_line = line;
 }
 
-void temen_note_error(TemenCore *core, const char *msg) { set_error(core, msg, NULL, 0); }
+void nabu_note_error(NabuCore *core, const char *msg) { set_error(core, msg, NULL, 0); }
 
 /* ------------------------------------------------------------- promises */
 
-static JsValue fulfilled(TemenCore *core, JsValue v) {
+static JsValue fulfilled(NabuCore *core, JsValue v) {
     js_gc_protect(core->vm, &v);
     JsValue p = js_promise_new(core->ctx);
     if (!js_is_undefined(p)) js_resolve(core->ctx, p, v);
@@ -147,8 +147,8 @@ static JsValue fulfilled(TemenCore *core, JsValue v) {
     return p;
 }
 
-static JsValue rejected(TemenCore *core, const char *msg) {
-    JsValue reason = temen_string(core, msg, strlen(msg));
+static JsValue rejected(NabuCore *core, const char *msg) {
+    JsValue reason = nabu_string(core, msg, strlen(msg));
     js_gc_protect(core->vm, &reason);
     JsValue p = js_promise_new(core->ctx);
     if (!js_is_undefined(p)) js_reject(core->ctx, p, reason);
@@ -158,31 +158,31 @@ static JsValue rejected(TemenCore *core, const char *msg) {
 
 /* ------------------------------------------------------- module loading */
 
-static TemenHostFile *find_file(TemenCore *core, const char *name) {
+static NabuHostFile *find_file(NabuCore *core, const char *name) {
     for (size_t i = 0; i < core->n_files; i++)
         if (strcmp(core->files[i].name, name) == 0) return &core->files[i];
     return NULL;
 }
 
-const TemenHostFile *temen_find_file(TemenCore *core, const char *name) { return find_file(core, name); }
+const NabuHostFile *nabu_find_file(NabuCore *core, const char *name) { return find_file(core, name); }
 
 /* Remember the source a module was compiled from, so an offset in it can become a line. */
-static void remember_source(TemenHostFile *f, const char *utf8, size_t len) {
+static void remember_source(NabuHostFile *f, const char *utf8, size_t len) {
     free(f->src16);
-    f->src16 = temen_utf8_to_utf16(utf8, len, &f->len16);
+    f->src16 = nabu_utf8_to_utf16(utf8, len, &f->len16);
     f->user_lines = 1;
     for (size_t i = 0; i < f->len; i++) if (f->data[i] == '\n') f->user_lines++;
     if (f->len && f->data[f->len - 1] == '\n') f->user_lines--; /* a trailing newline is not a line */
     if (f->user_lines < 1) f->user_lines = 1;
 }
 
-bool temen_locate(TemenCore *core, const JsStackFrame *frames, size_t n, const char **file, int *line) {
+bool nabu_locate(NabuCore *core, const JsStackFrame *frames, size_t n, const char **file, int *line) {
     for (size_t i = 0; i < n; i++) {
         size_t sl;
         const uint16_t *su = js_string_units(frames[i].specifier, &sl);
         if (!su) continue;
-        char *name = temen_utf16_to_utf8(su, sl);
-        TemenHostFile *f = name ? find_file(core, name) : NULL;
+        char *name = nabu_utf16_to_utf8(su, sl);
+        NabuHostFile *f = name ? find_file(core, name) : NULL;
         free(name);
         if (!f || !f->src16) continue;
         uint32_t l, c;
@@ -197,10 +197,10 @@ bool temen_locate(TemenCore *core, const JsStackFrame *frames, size_t n, const c
     return false;
 }
 
-bool temen_where(TemenCore *core, const char **file, int *line) {
+bool nabu_where(NabuCore *core, const char **file, int *line) {
     JsStackFrame fr[JS_TRACE_MAX];
     size_t n = js_context_stack(core->ctx, fr, JS_TRACE_MAX);
-    return temen_locate(core, fr, n, file, line);
+    return nabu_locate(core, fr, n, file, line);
 }
 
 static bool has_ext(const char *name, const char *ext) {
@@ -238,7 +238,7 @@ static size_t resolve_path(const char *spec, const char *referrer, char *out, si
     char *segs[256];
     int n = 0;
     char *save = NULL;
-    for (char *tok = temen_strtok_r(joined, "/", &save); tok; tok = temen_strtok_r(NULL, "/", &save)) {
+    for (char *tok = nabu_strtok_r(joined, "/", &save); tok; tok = nabu_strtok_r(NULL, "/", &save)) {
         if (strcmp(tok, ".") == 0 || *tok == 0) continue;
         if (strcmp(tok, "..") == 0) { if (n) n--; continue; }
         if (n < 256) segs[n++] = tok;
@@ -255,11 +255,11 @@ static size_t resolve_path(const char *spec, const char *referrer, char *out, si
 
 static bool canonicalize(void *ud, const uint16_t *spec, size_t spec_len, const uint16_t *ref, size_t ref_len,
                          const uint16_t **out, size_t *out_len) {
-    TemenCore *core = ud;
-    char *s = temen_utf16_to_utf8(spec, spec_len);
-    char *r = temen_utf16_to_utf8(ref, ref_len);
+    NabuCore *core = ud;
+    char *s = nabu_utf16_to_utf8(spec, spec_len);
+    char *r = nabu_utf16_to_utf8(ref, ref_len);
     if (!s || !r) { free(s); free(r); return false; }
-    if (strchr(s, ':')) { /* temencad:prelude and the like: identity */
+    if (strchr(s, ':')) { /* nabucad:prelude and the like: identity */
         size_t n = spec_len < 1024 ? spec_len : 1024;
         memcpy(core->canon_buf, spec, n * sizeof(uint16_t));
         *out = core->canon_buf; *out_len = n;
@@ -277,39 +277,39 @@ static bool canonicalize(void *ud, const uint16_t *spec, size_t spec_len, const 
 static JsValue loader(void *ud, JsContext *ctx, const uint16_t *spec, size_t spec_len,
                       const uint16_t *ref, size_t ref_len) {
     (void)ctx; (void)ref; (void)ref_len;
-    TemenCore *core = ud;
-    char *name = temen_utf16_to_utf8(spec, spec_len);
+    NabuCore *core = ud;
+    char *name = nabu_utf16_to_utf8(spec, spec_len);
     if (!name) return rejected(core, "out of memory");
     JsValue result;
     if (strcmp(name, PRELUDE_SPEC) == 0) {
-        result = fulfilled(core, temen_string(core, (const char *)temen_prelude_js, temen_prelude_js_len));
+        result = fulfilled(core, nabu_string(core, (const char *)nabu_prelude_js, nabu_prelude_js_len));
     } else {
-        TemenHostFile *f = find_file(core, name);
+        NabuHostFile *f = find_file(core, name);
         char msg[1200];
         if (!f) {
             snprintf(msg, sizeof msg, "Cannot find '%s'", name);
             result = rejected(core, msg);
         } else if (is_script(name)) {
             remember_source(f, (const char *)f->data, f->len);
-            result = fulfilled(core, temen_string(core, (const char *)f->data, f->len));
+            result = fulfilled(core, nabu_string(core, (const char *)f->data, f->len));
         } else if (is_font(name)) {
             snprintf(msg, sizeof msg, "export default \"%s\";", name);
-            result = fulfilled(core, temen_string(core, msg, strlen(msg)));
+            result = fulfilled(core, nabu_string(core, msg, strlen(msg)));
         } else if (is_mesh(name)) {
-            /* the prelude's __temenMesh parses the STL (natively) into a Shape, as modules.js's loadMesh */
-            snprintf(msg, sizeof msg, "export default __temenMesh(\"%s\");", name);
-            result = fulfilled(core, temen_string(core, msg, strlen(msg)));
+            /* the prelude's __nabuMesh parses the STL (natively) into a Shape, as modules.js's loadMesh */
+            snprintf(msg, sizeof msg, "export default __nabuMesh(\"%s\");", name);
+            result = fulfilled(core, nabu_string(core, msg, strlen(msg)));
         } else if (is_image(name)) {
-            snprintf(msg, sizeof msg, "export default __temenImage(\"%s\");", name);
-            result = fulfilled(core, temen_string(core, msg, strlen(msg)));
+            snprintf(msg, sizeof msg, "export default __nabuImage(\"%s\");", name);
+            result = fulfilled(core, nabu_string(core, msg, strlen(msg)));
         } else if (is_svg(name)) {
-            /* the prelude's __temenSvg parses the drawing into a Sketch; `markup` is the file's text for svg(markup, opts) */
-            snprintf(msg, sizeof msg, "export const markup = __temenText(\"%s\");\nexport default __temenSvg(\"%s\", markup);", name, name);
-            result = fulfilled(core, temen_string(core, msg, strlen(msg)));
+            /* the prelude's __nabuSvg parses the drawing into a Sketch; `markup` is the file's text for svg(markup, opts) */
+            snprintf(msg, sizeof msg, "export const markup = __nabuText(\"%s\");\nexport default __nabuSvg(\"%s\", markup);", name, name);
+            result = fulfilled(core, nabu_string(core, msg, strlen(msg)));
         } else if (is_dxf(name)) {
-            /* the prelude's __temenDxf reads the drawing into a Sketch; `source` is the file's text for dxf(), dxfDim() and dxfCross() */
-            snprintf(msg, sizeof msg, "export const source = __temenText(\"%s\");\nexport default __temenDxf(\"%s\", source);", name, name);
-            result = fulfilled(core, temen_string(core, msg, strlen(msg)));
+            /* the prelude's __nabuDxf reads the drawing into a Sketch; `source` is the file's text for dxf(), dxfDim() and dxfCross() */
+            snprintf(msg, sizeof msg, "export const source = __nabuText(\"%s\");\nexport default __nabuDxf(\"%s\", source);", name, name);
+            result = fulfilled(core, nabu_string(core, msg, strlen(msg)));
         } else {
             snprintf(msg, sizeof msg, "'%s' is not a script, font, mesh, image, SVG or DXF file", name);
             result = rejected(core, msg);
@@ -327,18 +327,18 @@ static JsValue loader(void *ud, JsContext *ctx, const uint16_t *spec, size_t spe
  * one is rejected, and again if a reaction arrives later; what is still here once the jobs have
  * run fails the build, as it ends a Node process.
  */
-typedef struct TemenUnhandled {
+typedef struct NabuUnhandled {
     JsValue promise;
-    struct TemenUnhandled *next;
-} TemenUnhandled;
+    struct NabuUnhandled *next;
+} NabuUnhandled;
 
 /* Runs in the middle of a settlement: it keeps the list and nothing else. */
 static void track_rejection(JsContext *ctx, JsValue promise, bool handled, void *ud) {
     (void)ctx;
-    TemenCore *core = ud;
-    TemenUnhandled **at = &core->unhandled;
+    NabuCore *core = ud;
+    NabuUnhandled **at = &core->unhandled;
     if (!handled) {
-        TemenUnhandled *u = malloc(sizeof *u);
+        NabuUnhandled *u = malloc(sizeof *u);
         if (!u) return;
         u->promise = promise;
         u->next = NULL;
@@ -349,7 +349,7 @@ static void track_rejection(JsContext *ctx, JsValue promise, bool handled, void 
     }
     for (; *at; at = &(*at)->next) {
         if (js_same_value((*at)->promise, promise)) {
-            TemenUnhandled *u = *at;
+            NabuUnhandled *u = *at;
             *at = u->next;
             js_gc_unprotect(core->vm, &u->promise);
             free(u);
@@ -358,9 +358,9 @@ static void track_rejection(JsContext *ctx, JsValue promise, bool handled, void 
     }
 }
 
-static void forget_unhandled(TemenCore *core) {
+static void forget_unhandled(NabuCore *core) {
     while (core->unhandled) {
-        TemenUnhandled *u = core->unhandled;
+        NabuUnhandled *u = core->unhandled;
         core->unhandled = u->next;
         js_gc_unprotect(core->vm, &u->promise);
         free(u);
@@ -369,7 +369,7 @@ static void forget_unhandled(TemenCore *core) {
 
 /* ----------------------------------------------------------- lifecycle */
 
-static bool load_prelude(TemenCore *core);
+static bool load_prelude(NabuCore *core);
 
 /*
  * The context is built once (natives, prelude) and kept for the life of the
@@ -377,7 +377,7 @@ static bool load_prelude(TemenCore *core);
  * registry (js_context_evict_module) so main.js loads afresh while the
  * prelude stays compiled. Rebuilt only if an eviction is refused.
  */
-static bool fresh_context(TemenCore *core) {
+static bool fresh_context(NabuCore *core) {
     core->cad_ns = core->api_begin = core->api_run = core->slot_a = core->slot_b = core->slot_c = js_undefined();
     forget_unhandled(core);
     if (core->ctx) js_context_free(core->ctx);
@@ -388,19 +388,19 @@ static bool fresh_context(TemenCore *core) {
     js_set_rejection_tracker(core->ctx, track_rejection, core);
     js_set_module_loader(core->ctx, loader, canonicalize, core);
     js_enable_source_modules(core->ctx);
-    if (!temen_install_cad(core)) { set_error(core, "out of memory installing __cad", NULL, 0); return false; }
+    if (!nabu_install_cad(core)) { set_error(core, "out of memory installing __cad", NULL, 0); return false; }
     return load_prelude(core);
 }
 
-TemenCore *temen_new(void) {
-    TemenCore *core = calloc(1, sizeof *core);
+NabuCore *nabu_new(void) {
+    NabuCore *core = calloc(1, sizeof *core);
     if (!core) return NULL;
     JsVmConfig cfg = {0};
-    cfg.gc_stress = getenv("TEMEN_GC_STRESS") != NULL; /* collect at every safe point: shakes out unrooted values in the natives */
-    const char *thr = getenv("TEMEN_GC_THRESHOLD"); /* bytes of engine + host memory before a collection (floor after each) */
+    cfg.gc_stress = getenv("NABU_GC_STRESS") != NULL; /* collect at every safe point: shakes out unrooted values in the natives */
+    const char *thr = getenv("NABU_GC_THRESHOLD"); /* bytes of engine + host memory before a collection (floor after each) */
     if (thr) cfg.gc_threshold = (size_t)strtoull(thr, NULL, 10);
     core->vm = js_vm_new(&cfg);
-    if (!core->vm || !temen_guard_init(core)) { temen_free(core); return NULL; }
+    if (!core->vm || !nabu_guard_init(core)) { nabu_free(core); return NULL; }
 #ifdef __EMSCRIPTEN__
     /* wasm32 memory stops at 2 GB (the build's default maximum): a build may hold 1.5 GB of it, which
      * leaves the rest for the parts' meshes, exports and what the kernel allocates outside its meshes */
@@ -413,35 +413,35 @@ TemenCore *temen_new(void) {
     js_gc_protect(core->vm, &core->slot_a);
     js_gc_protect(core->vm, &core->slot_b);
     js_gc_protect(core->vm, &core->slot_c);
-    if (!temen_fonts_init(core)) { temen_free(core); return NULL; }
+    if (!nabu_fonts_init(core)) { nabu_free(core); return NULL; }
     if (!fresh_context(core)) {
-        if (core->error) fprintf(stderr, "temencore: %s\n", core->error);
-        temen_free(core);
+        if (core->error) fprintf(stderr, "nabucore: %s\n", core->error);
+        nabu_free(core);
         return NULL;
     }
     return core;
 }
 
-static void free_parts(TemenCore *core) {
+static void free_parts(NabuCore *core) {
     for (size_t i = 0; i < core->n_parts; i++) {
-        TemenPart *p = &core->parts[i];
+        NabuPart *p = &core->parts[i];
         free((void *)p->name); free((void *)p->color); free((void *)p->positions); free((void *)p->indices);
     }
     core->n_parts = 0;
 }
 
-static void free_files(TemenCore *core) {
+static void free_files(NabuCore *core) {
     for (size_t i = 0; i < core->n_files; i++) { free(core->files[i].name); free(core->files[i].src16); }
     free(core->files);
     core->files = NULL; core->n_files = 0;
 }
 
-void temen_free(TemenCore *core) {
+void nabu_free(NabuCore *core) {
     if (!core) return;
     free_parts(core);
     free(core->parts);
     free_files(core);
-    temen_fonts_free(core);
+    nabu_fonts_free(core);
     for (size_t i = 0; i < core->n_annotations; i++) free(core->annotations[i]);
     free(core->annotations);
     free(core->scratch_text); free(core->cut_positions); free(core->cut_indices);
@@ -450,49 +450,49 @@ void temen_free(TemenCore *core) {
     if (core->vm) forget_unhandled(core);
     if (core->ctx) js_context_free(core->ctx);
     if (core->vm) js_vm_free(core->vm);
-    temen_guard_free(core);
+    nabu_guard_free(core);
     free(core);
 }
 
-void temen_set_memory_limit(TemenCore *core, size_t bytes) { core->memory_limit = bytes; }
-size_t temen_memory_limit(const TemenCore *core) { return core->memory_limit; }
+void nabu_set_memory_limit(NabuCore *core, size_t bytes) { core->memory_limit = bytes; }
+size_t nabu_memory_limit(const NabuCore *core) { return core->memory_limit; }
 
-void temen_set_message_fn(TemenCore *core, TemenMessageFn fn, void *ud) { core->message_fn = fn; core->message_ud = ud; }
-const char *temen_error(const TemenCore *core) { return core->error; }
-const char *temen_error_file(const TemenCore *core) { return core->error_file; }
-int temen_error_line(const TemenCore *core) { return core->error_line; }
-size_t temen_part_count(const TemenCore *core) { return core->n_parts; }
-const TemenPart *temen_part(const TemenCore *core, size_t i) { return i < core->n_parts ? &core->parts[i] : NULL; }
-double temen_last_run_ms(const TemenCore *core) { return core->last_ms; }
-const TemenProfile *temen_profile(const TemenCore *core) { return &core->profile; }
-size_t temen_annotation_count(const TemenCore *core) { return core->n_annotations; }
-const char *temen_annotation(const TemenCore *core, size_t i) { return i < core->n_annotations ? core->annotations[i] : NULL; }
-const char *temen_version(void) { return "temencore 0.1 (lamassu-js, manifold " TEMEN_MANIFOLD_VERSION ")"; }
+void nabu_set_message_fn(NabuCore *core, NabuMessageFn fn, void *ud) { core->message_fn = fn; core->message_ud = ud; }
+const char *nabu_error(const NabuCore *core) { return core->error; }
+const char *nabu_error_file(const NabuCore *core) { return core->error_file; }
+int nabu_error_line(const NabuCore *core) { return core->error_line; }
+size_t nabu_part_count(const NabuCore *core) { return core->n_parts; }
+const NabuPart *nabu_part(const NabuCore *core, size_t i) { return i < core->n_parts ? &core->parts[i] : NULL; }
+double nabu_last_run_ms(const NabuCore *core) { return core->last_ms; }
+const NabuProfile *nabu_profile(const NabuCore *core) { return &core->profile; }
+size_t nabu_annotation_count(const NabuCore *core) { return core->n_annotations; }
+const char *nabu_annotation(const NabuCore *core, size_t i) { return i < core->n_annotations ? core->annotations[i] : NULL; }
+const char *nabu_version(void) { return "nabucore 0.1 (lamassu-js, manifold " NABU_MANIFOLD_VERSION ")"; }
 
 /* ---------------------------------------------------------------- run */
 
-static double now_ms(void) { return temen_now_ms(); }
+static double now_ms(void) { return nabu_now_ms(); }
 
 /* Waits for a promise by draining microtasks; the loader settles every promise synchronously. */
-static int settle(TemenCore *core, JsValue promise) {
+static int settle(NabuCore *core, JsValue promise) {
     js_run_jobs(core->ctx);
     return js_promise_state(promise);
 }
 
 /* The thrown value as a message, with the script location when the engine can tell us. FROM is
  * the rejected promise REASON came out of, or undefined when a call threw it just now. */
-static void report_rejection(TemenCore *core, JsValue reason, JsValue from) {
-    char *text = temen_value_to_utf8(core, reason);
+static void report_rejection(NabuCore *core, JsValue reason, JsValue from) {
+    char *text = nabu_value_to_utf8(core, reason);
     const char *msg = text ? text : "error";
     /* assert() failures and plain throws are reported without an "Error:" prefix, like the browser runner */
     if (js_is_object(reason)) {
-        JsValue name = js_object_get(core->vm, reason, temen_atom(core, "name"));
+        JsValue name = js_object_get(core->vm, reason, nabu_atom(core, "name"));
         if (js_is_string(name)) {
-            char *n = temen_value_to_utf8(core, name);
+            char *n = nabu_value_to_utf8(core, name);
             if (n && strcmp(n, "AssertionError") == 0) {
-                JsValue m = js_object_get(core->vm, reason, temen_atom(core, "message"));
+                JsValue m = js_object_get(core->vm, reason, nabu_atom(core, "message"));
                 free(text);
-                text = temen_value_to_utf8(core, m);
+                text = nabu_value_to_utf8(core, m);
                 msg = text;
             }
             free(n);
@@ -512,7 +512,7 @@ static void report_rejection(TemenCore *core, JsValue reason, JsValue from) {
     }
     const char *file = NULL;
     int line = 0;
-    temen_locate(core, fr, n, &file, &line);
+    nabu_locate(core, fr, n, &file, &line);
     set_error(core, msg, file, line);
     free(text);
 }
@@ -524,7 +524,7 @@ static void report_rejection(TemenCore *core, JsValue reason, JsValue from) {
  * the oldest one. And a promise still pending with every job run will never settle: the script
  * awaits something nothing resolves. Returns whether the run goes on.
  */
-static bool settled(TemenCore *core, JsValue promise) {
+static bool settled(NabuCore *core, JsValue promise) {
     int state = settle(core, promise);
     if (state != 2 && core->unhandled) promise = core->unhandled->promise; /* protected in the list until the run ends */
     else if (state == 1) return true;
@@ -533,18 +533,18 @@ static bool settled(TemenCore *core, JsValue promise) {
     return false;
 }
 
-static bool load_prelude(TemenCore *core) {
+static bool load_prelude(NabuCore *core) {
     uint16_t spec[32];
     size_t n = strlen(PRELUDE_SPEC);
     for (size_t i = 0; i < n; i++) spec[i] = (uint16_t)PRELUDE_SPEC[i];
     core->slot_a = js_eval_module(core->ctx, spec, n);
     if (settle(core, core->slot_a) != 1) {
-        char *t = temen_value_to_utf8(core, js_promise_result(core->slot_a));
+        char *t = nabu_value_to_utf8(core, js_promise_result(core->slot_a));
         char msg[512];
         uint32_t l = 0, c = 0;
         size_t pl;
         JsStackFrame at;
-        uint16_t *pu = js_promise_error_stack(core->ctx, core->slot_a, &at, 1) ? temen_utf8_to_utf16((const char *)temen_prelude_js, temen_prelude_js_len, &pl) : NULL;
+        uint16_t *pu = js_promise_error_stack(core->ctx, core->slot_a, &at, 1) ? nabu_utf8_to_utf16((const char *)nabu_prelude_js, nabu_prelude_js_len, &pl) : NULL;
         if (pu) { js_source_line_col(pu, pl, at.pos, &l, &c); free(pu); }
         snprintf(msg, sizeof msg, "prelude failed: %s (prelude.js:%u:%u)", t ? t : "?", l, c);
         free(t);
@@ -576,10 +576,10 @@ static bool load_prelude(TemenCore *core) {
 
 /*
  * Forget last run's project modules so main.js and its imports load afresh, while the prelude
- * (temencad:prelude) stays compiled. Evicting a module takes its importers with it, so this loops
+ * (nabucad:prelude) stays compiled. Evicting a module takes its importers with it, so this loops
  * until only the prelude is left.
  */
-static void evict_project_modules(TemenCore *core) {
+static void evict_project_modules(NabuCore *core) {
     for (;;) {
         size_t n = js_context_module_count(core->ctx), i = 0;
         for (; i < n; i++) {
@@ -595,15 +595,15 @@ static void evict_project_modules(TemenCore *core) {
     }
 }
 
-/* Reads one part descriptor { h, name, named, color, ghost, hidden } into a TemenPart with its mesh. */
-static bool collect_part(TemenCore *core, JsValue desc);
+/* Reads one part descriptor { h, name, named, color, ghost, hidden } into a NabuPart with its mesh. */
+static bool collect_part(NabuCore *core, JsValue desc);
 
-int temen_check_script(TemenCore *core, const char *name, const char *source, size_t len,
+int nabu_check_script(NabuCore *core, const char *name, const char *source, size_t len,
                        const char **message, int *line, int *column) {
     *message = NULL; *line = 0; *column = 0;
     if (!core->ctx && !fresh_context(core)) return 2;
     size_t n;
-    uint16_t *u = temen_utf8_to_utf16(source, len, &n);
+    uint16_t *u = nabu_utf8_to_utf16(source, len, &n);
     if (!u) { *message = "out of memory"; return 2; }
     const char *msg;
     uint32_t pos;
@@ -626,18 +626,18 @@ int temen_check_script(TemenCore *core, const char *name, const char *source, si
 
 /* Settles every part (one collection; they are rooted through the run's result) and copies out their meshes. */
 typedef struct { JsValue list; int status; } CollectArgs;
-static bool collect_parts(TemenCore *core, void *arg) {
+static bool collect_parts(NabuCore *core, void *arg) {
     CollectArgs *a = arg;
     uint32_t n = js_array_length(a->list);
     JsValue *hs = malloc((n ? n : 1) * sizeof *hs);
     if (!hs) { set_error(core, "out of memory", NULL, 0); a->status = 2; return true; }
     for (uint32_t i = 0; i < n; i++) {
         JsValue d = js_array_get(a->list, i);
-        hs[i] = js_is_object(d) ? js_object_get(core->vm, d, temen_atom(core, "h")) : js_undefined();
+        hs[i] = js_is_object(d) ? js_object_get(core->vm, d, nabu_atom(core, "h")) : js_undefined();
     }
-    temen_settle(core, hs, n);
+    nabu_settle(core, hs, n);
     free(hs);
-    if (temen_guard_stopped(core)) return true;
+    if (nabu_guard_stopped(core)) return true;
     for (uint32_t i = 0; i < n; i++)
         if (!collect_part(core, js_array_get(a->list, i))) { a->status = 2; return true; }
     return true;
@@ -645,9 +645,9 @@ static bool collect_parts(TemenCore *core, void *arg) {
 
 /* A failed run said why in the engine's words; when the guard ended it (a stop, the memory limit, the
  * geometry kernel), say that instead, at the line the script had reached. */
-static void explain_failure(TemenCore *core, int *status) {
+static void explain_failure(NabuCore *core, int *status) {
     char msg[256];
-    if (temen_guard_stopped(core)) snprintf(msg, sizeof msg, "The build was stopped");
+    if (nabu_guard_stopped(core)) snprintf(msg, sizeof msg, "The build was stopped");
     else if (core->memory_exceeded || (core->error && (strcmp(core->error, "out of memory") == 0 || strcmp(core->error, "Error: out of memory") == 0))) {
         if (core->memory_limit)
             snprintf(msg, sizeof msg, "The model needs more memory than a build may use (%zu MB)", core->memory_limit >> 20);
@@ -662,14 +662,14 @@ static void explain_failure(TemenCore *core, int *status) {
         JsStackFrame fr[JS_TRACE_MAX];
         size_t n = js_context_error_stack(core->ctx, fr, JS_TRACE_MAX);
         const char *f = NULL;
-        if (temen_locate(core, fr, n, &f, &line)) file = strdup(f);
+        if (nabu_locate(core, fr, n, &f, &line)) file = strdup(f);
     }
     set_error(core, msg, file, line);
     free(file);
     *status = 1;
 }
 
-int temen_run(TemenCore *core, const TemenFile *files, size_t n_files) {
+int nabu_run(NabuCore *core, const NabuFile *files, size_t n_files) {
     double t0 = now_ms();
     free_parts(core);
     free_files(core);
@@ -690,12 +690,12 @@ int temen_run(TemenCore *core, const TemenFile *files, size_t n_files) {
         core->files[i].len = files[i].len;
     }
     core->n_files = n_files;
-    temen_fonts_set_project(core, core->files, core->n_files);
+    nabu_fonts_set_project(core, core->files, core->n_files);
     if (!find_file(core, ENTRY)) { set_error(core, "The project has no " ENTRY, NULL, 0); return 1; }
 
     int status = 0;
     JsValue out;
-    temen_guard_begin(core);
+    nabu_guard_begin(core);
     if (!core->ctx) { if (!fresh_context(core)) { status = 2; goto done; } }
     else evict_project_modules(core);
     forget_unhandled(core);
@@ -717,19 +717,19 @@ int temen_run(TemenCore *core, const TemenFile *files, size_t n_files) {
         if (!settled(core, out)) { status = 1; goto done; }
         JsValue res = js_promise_result(out);
         core->slot_a = res;
-        JsValue list = js_object_get(core->vm, res, temen_atom(core, "parts"));
+        JsValue list = js_object_get(core->vm, res, nabu_atom(core, "parts"));
         CollectArgs ca = { list, 0 };
         /* the parts' booleans evaluate here, outside any native: under the guard as the natives are */
-        if (!temen_guard_call(core, collect_parts, &ca) || temen_guard_stopped(core)) { status = 1; goto done; }
+        if (!nabu_guard_call(core, collect_parts, &ca) || nabu_guard_stopped(core)) { status = 1; goto done; }
         if (ca.status) { status = ca.status; goto done; }
-        JsValue prof = js_object_get(core->vm, res, temen_atom(core, "profile"));
+        JsValue prof = js_object_get(core->vm, res, nabu_atom(core, "profile"));
         if (js_is_object(prof)) {
             core->profile.declared = 1;
-            core->profile.nozzle = js_get_number(js_object_get(core->vm, prof, temen_atom(core, "nozzle")));
-            core->profile.layer = js_get_number(js_object_get(core->vm, prof, temen_atom(core, "layer")));
-            core->profile.hole_compensation = js_get_number(js_object_get(core->vm, prof, temen_atom(core, "holeCompensation")));
-            JsValue mat = js_object_get(core->vm, prof, temen_atom(core, "material"));
-            core->profile.material = js_is_string(mat) ? temen_value_to_utf8(core, mat) : NULL;
+            core->profile.nozzle = js_get_number(js_object_get(core->vm, prof, nabu_atom(core, "nozzle")));
+            core->profile.layer = js_get_number(js_object_get(core->vm, prof, nabu_atom(core, "layer")));
+            core->profile.hole_compensation = js_get_number(js_object_get(core->vm, prof, nabu_atom(core, "holeCompensation")));
+            JsValue mat = js_object_get(core->vm, prof, nabu_atom(core, "material"));
+            core->profile.material = js_is_string(mat) ? nabu_value_to_utf8(core, mat) : NULL;
         }
     }
 done:
@@ -739,31 +739,31 @@ done:
     /* the run's geometry is garbage now except what modules still hold at top level: free it
      * (Manifold objects are released by their finalizers) rather than wait for the next build */
     js_gc_collect(core->vm);
-    temen_guard_end(core);
+    nabu_guard_end(core);
     core->last_ms = now_ms() - t0;
     return status;
 }
 
 #include "manifold/manifoldc.h"
 
-static bool collect_part(TemenCore *core, JsValue desc) {
+static bool collect_part(NabuCore *core, JsValue desc) {
     if (!js_is_object(desc)) return true;
-    JsValue h = js_object_get(core->vm, desc, temen_atom(core, "h"));
-    ManifoldManifold *m = temen_handle_get(core, h);
+    JsValue h = js_object_get(core->vm, desc, nabu_atom(core, "h"));
+    ManifoldManifold *m = nabu_handle_get(core, h);
     if (!m) { set_error(core, "part descriptor has no shape", NULL, 0); return false; }
     if (core->n_parts == core->cap_parts) {
         size_t cap = core->cap_parts ? core->cap_parts * 2 : 8;
-        TemenPart *np = realloc(core->parts, cap * sizeof *np);
+        NabuPart *np = realloc(core->parts, cap * sizeof *np);
         if (!np) { set_error(core, "out of memory", NULL, 0); return false; }
         core->parts = np; core->cap_parts = cap;
     }
-    TemenPart *p = &core->parts[core->n_parts];
+    NabuPart *p = &core->parts[core->n_parts];
     memset(p, 0, sizeof *p);
-    p->name = temen_value_to_utf8(core, js_object_get(core->vm, desc, temen_atom(core, "name")));
-    p->color = temen_value_to_utf8(core, js_object_get(core->vm, desc, temen_atom(core, "color")));
-    p->named = js_get_bool(js_object_get(core->vm, desc, temen_atom(core, "named")));
-    p->ghost = js_get_bool(js_object_get(core->vm, desc, temen_atom(core, "ghost")));
-    p->hidden = js_get_bool(js_object_get(core->vm, desc, temen_atom(core, "hidden")));
+    p->name = nabu_value_to_utf8(core, js_object_get(core->vm, desc, nabu_atom(core, "name")));
+    p->color = nabu_value_to_utf8(core, js_object_get(core->vm, desc, nabu_atom(core, "color")));
+    p->named = js_get_bool(js_object_get(core->vm, desc, nabu_atom(core, "named")));
+    p->ghost = js_get_bool(js_object_get(core->vm, desc, nabu_atom(core, "ghost")));
+    p->hidden = js_get_bool(js_object_get(core->vm, desc, nabu_atom(core, "hidden")));
     p->volume = manifold_volume(m);
 
     ManifoldMeshGL *mesh = manifold_get_meshgl(malloc(manifold_meshgl_size()), m);

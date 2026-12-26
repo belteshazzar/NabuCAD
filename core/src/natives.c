@@ -43,11 +43,11 @@
  * shapes the script can still reach, which is the same on every platform, and genuinely shared nodes
  * are still evaluated once.
  */
-typedef struct TemenShape { ManifoldManifold *m; int lazy; } TemenShape;
+typedef struct NabuShape { ManifoldManifold *m; int lazy; } NabuShape;
 
 static void finalize_shape(void *ptr, void *ud) {
     (void)ud;
-    TemenShape *s = ptr;
+    NabuShape *s = ptr;
     manifold_delete_manifold(s->m);
     free(s);
 }
@@ -55,9 +55,9 @@ static void finalize_sketch(void *ptr, void *ud) { (void)ud; manifold_delete_cro
 static const JsHostClass SHAPE_CLASS = { "Shape", finalize_shape, NULL };
 static const JsHostClass SKETCH_CLASS = { "Sketch", finalize_sketch, NULL };
 
-static JsValue handle_new(TemenCore *core, ManifoldManifold *m, int lazy) {
+static JsValue handle_new(NabuCore *core, ManifoldManifold *m, int lazy) {
     if (!m) return js_undefined();
-    TemenShape *s = malloc(sizeof *s);
+    NabuShape *s = malloc(sizeof *s);
     if (!s) { manifold_delete_manifold(m); return js_undefined(); }
     s->m = m;
     s->lazy = lazy;
@@ -66,61 +66,61 @@ static JsValue handle_new(TemenCore *core, ManifoldManifold *m, int lazy) {
     return v;
 }
 
-JsValue temen_handle_new(TemenCore *core, ManifoldManifold *m) { return handle_new(core, m, 0); }
+JsValue nabu_handle_new(NabuCore *core, ManifoldManifold *m) { return handle_new(core, m, 0); }
 
-ManifoldManifold *temen_handle_get(TemenCore *core, JsValue h) {
+ManifoldManifold *nabu_handle_get(NabuCore *core, JsValue h) {
     (void)core;
-    TemenShape *s = js_host_object_ptr(h, &SHAPE_CLASS);
+    NabuShape *s = js_host_object_ptr(h, &SHAPE_CLASS);
     return s ? s->m : NULL;
 }
 
 static int handle_lazy(JsValue h) {
-    TemenShape *s = js_host_object_ptr(h, &SHAPE_CLASS);
+    NabuShape *s = js_host_object_ptr(h, &SHAPE_CLASS);
     return s && s->lazy;
 }
 
-static void measure(TemenCore *core, JsValue h, ManifoldManifold *m);
+static void measure(NabuCore *core, JsValue h, ManifoldManifold *m);
 
-void temen_settle(TemenCore *core, const JsValue *handles, size_t n) {
+void nabu_settle(NabuCore *core, const JsValue *handles, size_t n) {
     size_t i = 0;
     while (i < n && !handle_lazy(handles[i])) i++;
     if (i == n) return;
     js_gc_collect(core->vm); /* the handles are the caller's, rooted: only unreachable shapes go */
-    ManifoldExecutionContext *ec = temen_guard_context(core);
+    ManifoldExecutionContext *ec = nabu_guard_context(core);
     for (; i < n; i++) {
-        TemenShape *s = js_host_object_ptr(handles[i], &SHAPE_CLASS);
+        NabuShape *s = js_host_object_ptr(handles[i], &SHAPE_CLASS);
         if (!s || !s->lazy) continue;
-        /* evaluated under the run's context, so temen_interrupt stops it between sub-booleans */
-        if (ec) temen_attach_context(s->m, ec);
+        /* evaluated under the run's context, so nabu_interrupt stops it between sub-booleans */
+        if (ec) nabu_attach_context(s->m, ec);
         manifold_status(s->m); /* evaluates the tree */
         s->lazy = 0;
         measure(core, handles[i], s->m);
     }
 }
 
-JsValue temen_cs_new(TemenCore *core, ManifoldCrossSection *cs) {
+JsValue nabu_cs_new(NabuCore *core, ManifoldCrossSection *cs) {
     if (!cs) return js_undefined();
     JsValue v = js_host_object_new(core->ctx, &SKETCH_CLASS, cs, SKETCH_EXTERNAL_BYTES);
     if (js_is_undefined(v)) manifold_delete_cross_section(cs);
     return v;
 }
 
-ManifoldCrossSection *temen_cs_get(TemenCore *core, JsValue h) {
+ManifoldCrossSection *nabu_cs_get(NabuCore *core, JsValue h) {
     (void)core;
     return js_host_object_ptr(h, &SKETCH_CLASS);
 }
 
 /* --------------------------------------------------------- helpers */
 
-#define CORE() ((TemenCore *)js_context_userdata(ctx))
+#define CORE() ((NabuCore *)js_context_userdata(ctx))
 #define NUM(i) (((i) < argc && js_is_number(args[i])) ? js_get_number(args[i]) : 0.0)
 #define THROW(v) do { *result = (v); return false; } while (0)
 
 static void *mem(void) { return malloc(manifold_manifold_size()); }
 
-static bool ret_handle(TemenCore *core, ManifoldManifold *m, JsValue *result) {
-    JsValue h = temen_handle_new(core, m);
-    if (js_is_undefined(h)) THROW(temen_range_error(core, "geometry kernel: out of memory"));
+static bool ret_handle(NabuCore *core, ManifoldManifold *m, JsValue *result) {
+    JsValue h = nabu_handle_new(core, m);
+    if (js_is_undefined(h)) THROW(nabu_range_error(core, "geometry kernel: out of memory"));
     *result = h;
     return true;
 }
@@ -128,28 +128,28 @@ static bool ret_handle(TemenCore *core, ManifoldManifold *m, JsValue *result) {
 /* SHAPE(i): argument i as a shape this native is about to evaluate, settled (every shape argument of
  * the call is settled with one collection). LAZY_SHAPE(i): for the natives that only build the tree. */
 static ManifoldManifold *arg_shape(JsContext *ctx, const JsValue *args, int argc, int i, int settle, JsValue *result) {
-    ManifoldManifold *m = (i) < argc ? temen_handle_get(CORE(), args[i]) : NULL;
-    if (!m) { *result = temen_type_error(CORE(), "__cad: not a shape handle"); return NULL; }
-    if (settle) temen_settle(CORE(), args, (size_t)argc);
+    ManifoldManifold *m = (i) < argc ? nabu_handle_get(CORE(), args[i]) : NULL;
+    if (!m) { *result = nabu_type_error(CORE(), "__cad: not a shape handle"); return NULL; }
+    if (settle) nabu_settle(CORE(), args, (size_t)argc);
     return m;
 }
 #define SHAPE(i) ({ ManifoldManifold *m_ = arg_shape(ctx, args, argc, (i), 1, result); if (!m_) return false; m_; })
 #define LAZY_SHAPE(i) ({ ManifoldManifold *m_ = arg_shape(ctx, args, argc, (i), 0, result); if (!m_) return false; m_; })
 
 /* settle every shape in a JS array (the array keeps them rooted) */
-static void settle_array(TemenCore *core, JsValue arr) {
+static void settle_array(NabuCore *core, JsValue arr) {
     uint32_t n = js_array_length(arr);
     JsValue *hs = malloc((n ? n : 1) * sizeof *hs);
-    if (!hs) { for (uint32_t i = 0; i < n; i++) { JsValue h = js_array_get(arr, i); temen_settle(core, &h, 1); } return; }
+    if (!hs) { for (uint32_t i = 0; i < n; i++) { JsValue h = js_array_get(arr, i); nabu_settle(core, &h, 1); } return; }
     for (uint32_t i = 0; i < n; i++) hs[i] = js_array_get(arr, i);
-    temen_settle(core, hs, n);
+    nabu_settle(core, hs, n);
     free(hs);
 }
 
 /* the result of a boolean, or a transform of a lazy shape: possibly an unevaluated tree */
-static bool ret_lazy(TemenCore *core, ManifoldManifold *m, JsValue *result) {
+static bool ret_lazy(NabuCore *core, ManifoldManifold *m, JsValue *result) {
     JsValue h = handle_new(core, m, 1);
-    if (js_is_undefined(h)) THROW(temen_range_error(core, "geometry kernel: out of memory"));
+    if (js_is_undefined(h)) THROW(nabu_range_error(core, "geometry kernel: out of memory"));
     *result = h;
     return true;
 }
@@ -158,12 +158,12 @@ static bool ret_lazy(TemenCore *core, ManifoldManifold *m, JsValue *result) {
  * form (measured). Recorded only where the mesh is already built (constructors that build it, and
  * queries that force it), since asking a lazy boolean its size would evaluate it early. */
 #define BYTES_PER_TRIANGLE ((size_t)240)
-static void measure(TemenCore *core, JsValue h, ManifoldManifold *m) {
+static void measure(NabuCore *core, JsValue h, ManifoldManifold *m) {
     size_t b = manifold_num_tri(m) * BYTES_PER_TRIANGLE;
     js_host_object_set_external(core->vm, h, &SHAPE_CLASS, b > SHAPE_EXTERNAL_BYTES ? b : SHAPE_EXTERNAL_BYTES);
 }
 /* ret_handle for a result Manifold builds eagerly (primitives, extrusions, hulls, meshes) */
-static bool ret_solid(TemenCore *core, ManifoldManifold *m, JsValue *result) {
+static bool ret_solid(NabuCore *core, ManifoldManifold *m, JsValue *result) {
     if (!ret_handle(core, m, result)) return false;
     measure(core, *result, m); /* m is the host object's now, alive as long as *result */
     return true;
@@ -171,16 +171,16 @@ static bool ret_solid(TemenCore *core, ManifoldManifold *m, JsValue *result) {
 
 static void *cs_mem(void) { return malloc(manifold_cross_section_size()); }
 
-static bool ret_cs(TemenCore *core, ManifoldCrossSection *cs, JsValue *result) {
-    JsValue h = temen_cs_new(core, cs);
-    if (js_is_undefined(h)) THROW(temen_range_error(core, "geometry kernel: out of memory"));
+static bool ret_cs(NabuCore *core, ManifoldCrossSection *cs, JsValue *result) {
+    JsValue h = nabu_cs_new(core, cs);
+    if (js_is_undefined(h)) THROW(nabu_range_error(core, "geometry kernel: out of memory"));
     *result = h;
     return true;
 }
 
 static ManifoldCrossSection *arg_cs(JsContext *ctx, const JsValue *args, int argc, int i, JsValue *result) {
-    ManifoldCrossSection *cs = (i) < argc ? temen_cs_get(CORE(), args[i]) : NULL;
-    if (!cs) *result = temen_type_error(CORE(), "__cad: not a sketch handle");
+    ManifoldCrossSection *cs = (i) < argc ? nabu_cs_get(CORE(), args[i]) : NULL;
+    if (!cs) *result = nabu_type_error(CORE(), "__cad: not a sketch handle");
     return cs;
 }
 #define CS(i) ({ ManifoldCrossSection *c_ = arg_cs(ctx, args, argc, (i), result); if (!c_) return false; c_; })
@@ -191,11 +191,11 @@ static ManifoldOpType op_type(double op) { return op == 1 ? MANIFOLD_SUBTRACT : 
 
 /* [[ [x, y], ... ], ...] -> ManifoldPolygons (NULL with *result set to throw on bad input) */
 static ManifoldPolygons *polygons_from_js(JsContext *ctx, JsValue rings, JsValue *result) {
-    TemenCore *core = CORE();
-    if (!js_is_array(rings)) { *result = temen_type_error(core, "__cad: polygons must be an array of rings"); return NULL; }
+    NabuCore *core = CORE();
+    if (!js_is_array(rings)) { *result = nabu_type_error(core, "__cad: polygons must be an array of rings"); return NULL; }
     uint32_t n = js_array_length(rings);
     ManifoldSimplePolygon **sps = calloc(n ? n : 1, sizeof *sps);
-    if (!sps) { *result = temen_range_error(core, "out of memory"); return NULL; }
+    if (!sps) { *result = nabu_range_error(core, "out of memory"); return NULL; }
     bool ok = true;
     for (uint32_t i = 0; i < n && ok; i++) {
         JsValue ring = js_array_get(rings, i);
@@ -214,7 +214,7 @@ static ManifoldPolygons *polygons_from_js(JsContext *ctx, JsValue rings, JsValue
     }
     ManifoldPolygons *out = NULL;
     if (ok) out = manifold_polygons(malloc(manifold_polygons_size()), sps, n);
-    else *result = temen_type_error(core, "__cad: polygons must be arrays of [x, y] points");
+    else *result = nabu_type_error(core, "__cad: polygons must be arrays of [x, y] points");
     for (uint32_t i = 0; i < n; i++) if (sps[i]) manifold_delete_simple_polygon(sps[i]);
     free(sps);
     return out;
@@ -222,10 +222,10 @@ static ManifoldPolygons *polygons_from_js(JsContext *ctx, JsValue rings, JsValue
 
 /* ManifoldPolygons -> [[ [x, y], ... ], ...]; frees the polygons */
 static bool polygons_to_js(JsContext *ctx, ManifoldPolygons *polys, JsValue *result) {
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     size_t n = manifold_polygons_length(polys);
     JsValue outer = js_array_new(ctx, (uint32_t)n);
-    if (js_is_undefined(outer)) { manifold_delete_polygons(polys); THROW(temen_range_error(core, "out of memory")); }
+    if (js_is_undefined(outer)) { manifold_delete_polygons(polys); THROW(nabu_range_error(core, "out of memory")); }
     js_gc_protect(core->vm, &outer);
     bool ok = true;
     for (size_t i = 0; i < n && ok; i++) {
@@ -246,7 +246,7 @@ static bool polygons_to_js(JsContext *ctx, ManifoldPolygons *polys, JsValue *res
     }
     js_gc_unprotect(core->vm, &outer);
     manifold_delete_polygons(polys);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = outer;
     return true;
 }
@@ -262,7 +262,7 @@ static bool n_cs_square(JsContext *ctx, JsValue this_val, const JsValue *args, i
 /* csPolygons(rings, fillRule): 0 even-odd, 1 non-zero, 2 positive */
 static bool n_cs_polygons(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    if (argc < 1) THROW(temen_type_error(CORE(), "__cad.csPolygons: expected rings"));
+    if (argc < 1) THROW(nabu_type_error(CORE(), "__cad.csPolygons: expected rings"));
     ManifoldPolygons *polys = polygons_from_js(ctx, args[0], result);
     if (!polys) return false;
     int fr = (int)NUM(1);
@@ -277,21 +277,21 @@ static bool n_cs_boolean(JsContext *ctx, JsValue this_val, const JsValue *args, 
     return ret_cs(CORE(), manifold_cross_section_boolean(cs_mem(), a, b, op_type(NUM(2))), result);
 }
 static ManifoldCrossSectionVec *cs_vec_from_js(JsContext *ctx, JsValue list, JsValue *result) {
-    TemenCore *core = CORE();
-    if (!js_is_array(list)) { *result = temen_type_error(core, "__cad: expected an array of sketch handles"); return NULL; }
+    NabuCore *core = CORE();
+    if (!js_is_array(list)) { *result = nabu_type_error(core, "__cad: expected an array of sketch handles"); return NULL; }
     uint32_t n = js_array_length(list);
     ManifoldCrossSectionVec *vec = manifold_cross_section_vec(malloc(manifold_cross_section_vec_size()), n);
     for (uint32_t i = 0; i < n; i++) {
         JsValue h = js_array_get(list, i);
-        ManifoldCrossSection *cs = temen_cs_get(core, h);
-        if (!cs) { manifold_delete_cross_section_vec(vec); *result = temen_type_error(core, "__cad: not a sketch handle"); return NULL; }
+        ManifoldCrossSection *cs = nabu_cs_get(core, h);
+        if (!cs) { manifold_delete_cross_section_vec(vec); *result = nabu_type_error(core, "__cad: not a sketch handle"); return NULL; }
         manifold_cross_section_vec_set(vec, i, cs);
     }
     return vec;
 }
 static bool n_cs_batch(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    if (argc < 1) THROW(temen_type_error(CORE(), "__cad.csBatch: expected an array"));
+    if (argc < 1) THROW(nabu_type_error(CORE(), "__cad.csBatch: expected an array"));
     ManifoldCrossSectionVec *vec = cs_vec_from_js(ctx, args[0], result);
     if (!vec) return false;
     ManifoldCrossSection *out = manifold_cross_section_batch_boolean(cs_mem(), vec, op_type(NUM(1)));
@@ -300,7 +300,7 @@ static bool n_cs_batch(JsContext *ctx, JsValue this_val, const JsValue *args, in
 }
 static bool n_cs_hull(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    if (argc < 1) THROW(temen_type_error(CORE(), "__cad.csHull: expected an array"));
+    if (argc < 1) THROW(nabu_type_error(CORE(), "__cad.csHull: expected an array"));
     ManifoldCrossSectionVec *vec = cs_vec_from_js(ctx, args[0], result);
     if (!vec) return false;
     ManifoldCrossSection *out = manifold_cross_section_batch_hull(cs_mem(), vec);
@@ -347,19 +347,19 @@ static bool n_cs_num_contour(JsContext *ctx, JsValue this_val, const JsValue *ar
 /* csBounds(h) -> [minx, miny, maxx, maxy] */
 static bool n_cs_bounds(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     ManifoldCrossSection *cs = CS(0);
     ManifoldRect *r = manifold_cross_section_bounds(malloc(manifold_rect_size()), cs);
     ManifoldVec2 lo = manifold_rect_min(r), hi = manifold_rect_max(r);
     manifold_delete_rect(r);
     JsValue arr = js_array_new(ctx, 4);
-    if (js_is_undefined(arr)) THROW(temen_range_error(core, "out of memory"));
+    if (js_is_undefined(arr)) THROW(nabu_range_error(core, "out of memory"));
     js_gc_protect(core->vm, &arr);
     double v[4] = { lo.x, lo.y, hi.x, hi.y };
     bool ok = true;
     for (int i = 0; i < 4 && ok; i++) ok = js_array_push(core->vm, arr, js_number(v[i]));
     js_gc_unprotect(core->vm, &arr);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = arr;
     return true;
 }
@@ -369,7 +369,7 @@ static bool n_cs_to_polygons(JsContext *ctx, JsValue this_val, const JsValue *ar
     return polygons_to_js(ctx, manifold_cross_section_to_polygons(malloc(manifold_polygons_size()), cs), result);
 }
 
-/* ---- 2D -> 3D and back. Manifold builds along Z; TemenCAD is Y up (shape.js Z_TO_Y = [-90, 0, 0]). */
+/* ---- 2D -> 3D and back. Manifold builds along Z; NabuCAD is Y up (shape.js Z_TO_Y = [-90, 0, 0]). */
 
 /* extrude(cs, height, slices, twist, scaleX, scaleY) -> Y-up solid with its base on y = 0 */
 static bool n_extrude(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
@@ -414,7 +414,7 @@ static bool n_cube(JsContext *ctx, JsValue this_val, const JsValue *args, int ar
     return ret_solid(CORE(), manifold_cube(mem(), NUM(0), NUM(1), NUM(2), NUM(3) != 0), result);
 }
 
-/* cylinder(h, r1, r2, segments, center): Manifold builds along Z; TemenCAD is Y up, so turn it as cad.js does. */
+/* cylinder(h, r1, r2, segments, center): Manifold builds along Z; NabuCAD is Y up, so turn it as cad.js does. */
 static bool n_cylinder(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
     ManifoldManifold *z = manifold_cylinder(mem(), NUM(0), NUM(1), NUM(2), (int)NUM(3), NUM(4) != 0);
@@ -442,14 +442,14 @@ static bool n_boolean(JsContext *ctx, JsValue this_val, const JsValue *args, int
 /* batch(handles[], op): one n-ary boolean, cheaper than a fold for unions of many parts */
 static bool n_batch(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 1 || !js_is_array(args[0])) THROW(temen_type_error(core, "__cad.batch: expected an array"));
+    NabuCore *core = CORE();
+    if (argc < 1 || !js_is_array(args[0])) THROW(nabu_type_error(core, "__cad.batch: expected an array"));
     uint32_t n = js_array_length(args[0]);
     ManifoldManifoldVec *vec = manifold_manifold_vec(malloc(manifold_manifold_vec_size()), n);
     for (uint32_t i = 0; i < n; i++) {
         JsValue h = js_array_get(args[0], i);
-        ManifoldManifold *m = temen_handle_get(core, h);
-        if (!m) { manifold_delete_manifold_vec(vec); THROW(temen_type_error(core, "__cad.batch: not a shape handle")); }
+        ManifoldManifold *m = nabu_handle_get(core, h);
+        if (!m) { manifold_delete_manifold_vec(vec); THROW(nabu_type_error(core, "__cad.batch: not a shape handle")); }
         manifold_manifold_vec_set(vec, i, m);
     }
     int op = (int)NUM(1);
@@ -461,15 +461,15 @@ static bool n_batch(JsContext *ctx, JsValue this_val, const JsValue *args, int a
 
 static bool n_hull(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 1 || !js_is_array(args[0])) THROW(temen_type_error(core, "__cad.hull: expected an array"));
+    NabuCore *core = CORE();
+    if (argc < 1 || !js_is_array(args[0])) THROW(nabu_type_error(core, "__cad.hull: expected an array"));
     settle_array(core, args[0]);
     uint32_t n = js_array_length(args[0]);
     ManifoldManifoldVec *vec = manifold_manifold_vec(malloc(manifold_manifold_vec_size()), n);
     for (uint32_t i = 0; i < n; i++) {
         JsValue h = js_array_get(args[0], i);
-        ManifoldManifold *m = temen_handle_get(core, h);
-        if (!m) { manifold_delete_manifold_vec(vec); THROW(temen_type_error(core, "__cad.hull: not a shape handle")); }
+        ManifoldManifold *m = nabu_handle_get(core, h);
+        if (!m) { manifold_delete_manifold_vec(vec); THROW(nabu_type_error(core, "__cad.hull: not a shape handle")); }
         manifold_manifold_vec_set(vec, i, m);
     }
     ManifoldManifold *out = manifold_batch_hull(mem(), vec);
@@ -480,21 +480,21 @@ static bool n_hull(JsContext *ctx, JsValue this_val, const JsValue *args, int ar
 /* hullPoints(handles[], xyz[]) : the convex hull of the shapes' vertices together with raw points */
 static bool n_hull_points(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 2 || !js_is_array(args[0]) || !js_is_array(args[1])) THROW(temen_type_error(core, "__cad.hullPoints: expected two arrays"));
+    NabuCore *core = CORE();
+    if (argc < 2 || !js_is_array(args[0]) || !js_is_array(args[1])) THROW(nabu_type_error(core, "__cad.hullPoints: expected two arrays"));
     settle_array(core, args[0]);
     uint32_t nh = js_array_length(args[0]), np = js_array_length(args[1]) / 3;
     size_t cap = np, n = 0;
     for (uint32_t i = 0; i < nh; i++) {
         JsValue h = js_array_get(args[0], i);
-        ManifoldManifold *m = temen_handle_get(core, h);
-        if (!m) THROW(temen_type_error(core, "__cad.hullPoints: not a shape handle"));
+        ManifoldManifold *m = nabu_handle_get(core, h);
+        if (!m) THROW(nabu_type_error(core, "__cad.hullPoints: not a shape handle"));
         cap += manifold_num_vert(m);
     }
     ManifoldVec3 *pts = malloc((cap ? cap : 1) * sizeof *pts);
-    if (!pts) THROW(temen_range_error(core, "out of memory"));
+    if (!pts) THROW(nabu_range_error(core, "out of memory"));
     for (uint32_t i = 0; i < nh; i++) {
-        ManifoldManifold *m = temen_handle_get(core, js_array_get(args[0], i));
+        ManifoldManifold *m = nabu_handle_get(core, js_array_get(args[0], i));
         ManifoldMeshGL *mesh = manifold_get_meshgl(malloc(manifold_meshgl_size()), m);
         size_t nv = manifold_meshgl_num_vert(mesh), nprop = manifold_meshgl_num_prop(mesh);
         float *props = malloc(manifold_meshgl_vert_properties_length(mesh) * sizeof(float));
@@ -507,7 +507,7 @@ static bool n_hull_points(JsContext *ctx, JsValue this_val, const JsValue *args,
     }
     for (uint32_t i = 0; i < np; i++) {
         JsValue x = js_array_get(args[1], i * 3), y = js_array_get(args[1], i * 3 + 1), z = js_array_get(args[1], i * 3 + 2);
-        if (!js_is_number(x) || !js_is_number(y) || !js_is_number(z)) { free(pts); THROW(temen_type_error(core, "__cad.hullPoints: points must be numbers")); }
+        if (!js_is_number(x) || !js_is_number(y) || !js_is_number(z)) { free(pts); THROW(nabu_type_error(core, "__cad.hullPoints: points must be numbers")); }
         pts[n].x = js_get_number(x); pts[n].y = js_get_number(y); pts[n].z = js_get_number(z); n++;
     }
     ManifoldManifold *out = manifold_hull_pts(mem(), pts, n);
@@ -524,18 +524,18 @@ static const char *STATUS_NAMES[] = {
 };
 static bool n_mesh_from_triangles(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 2 || !js_is_array(args[0]) || !js_is_array(args[1])) THROW(temen_type_error(core, "__cad.meshFromTriangles: expected two arrays"));
+    NabuCore *core = CORE();
+    if (argc < 2 || !js_is_array(args[0]) || !js_is_array(args[1])) THROW(nabu_type_error(core, "__cad.meshFromTriangles: expected two arrays"));
     uint32_t np = js_array_length(args[0]), nt = js_array_length(args[1]);
-    if (np % 3 || nt % 3) THROW(temen_type_error(core, "__cad.meshFromTriangles: lengths must be multiples of 3"));
+    if (np % 3 || nt % 3) THROW(nabu_type_error(core, "__cad.meshFromTriangles: lengths must be multiples of 3"));
     float *pos = malloc((np ? np : 1) * sizeof *pos);
     uint32_t *tri = malloc((nt ? nt : 1) * sizeof *tri);
-    if (!pos || !tri) { free(pos); free(tri); THROW(temen_range_error(core, "out of memory")); }
-    for (uint32_t i = 0; i < np; i++) { JsValue v = js_array_get(args[0], i); if (!js_is_number(v)) { free(pos); free(tri); THROW(temen_type_error(core, "__cad.meshFromTriangles: positions must be numbers")); } pos[i] = (float)js_get_number(v); }
+    if (!pos || !tri) { free(pos); free(tri); THROW(nabu_range_error(core, "out of memory")); }
+    for (uint32_t i = 0; i < np; i++) { JsValue v = js_array_get(args[0], i); if (!js_is_number(v)) { free(pos); free(tri); THROW(nabu_type_error(core, "__cad.meshFromTriangles: positions must be numbers")); } pos[i] = (float)js_get_number(v); }
     for (uint32_t i = 0; i < nt; i++) {
         JsValue v = js_array_get(args[1], i);
         double d = js_is_number(v) ? js_get_number(v) : -1;
-        if (d < 0 || d >= np / 3 || d != floor(d)) { free(pos); free(tri); THROW(temen_range_error(core, "__cad.meshFromTriangles: triangle index out of range")); }
+        if (d < 0 || d >= np / 3 || d != floor(d)) { free(pos); free(tri); THROW(nabu_range_error(core, "__cad.meshFromTriangles: triangle index out of range")); }
         tri[i] = (uint32_t)d;
     }
     ManifoldMeshGL *raw = manifold_meshgl(malloc(manifold_meshgl_size()), pos, np / 3, 3, tri, nt / 3);
@@ -549,7 +549,7 @@ static bool n_mesh_from_triangles(JsContext *ctx, JsValue this_val, const JsValu
         char msg[128];
         snprintf(msg, sizeof msg, "mesh status %s", (size_t)st < sizeof STATUS_NAMES / sizeof *STATUS_NAMES ? STATUS_NAMES[st] : "unknown");
         manifold_delete_manifold(m);
-        THROW(temen_range_error(core, msg));
+        THROW(nabu_range_error(core, msg));
     }
     return ret_solid(core, m, result);
 }
@@ -557,25 +557,25 @@ static bool n_mesh_from_triangles(JsContext *ctx, JsValue this_val, const JsValu
 /* triangulate(rings, epsilon) -> flat [i0, i1, i2, ...] over the rings' points in order */
 static bool n_triangulate(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 1) THROW(temen_type_error(core, "__cad.triangulate: expected rings"));
+    NabuCore *core = CORE();
+    if (argc < 1) THROW(nabu_type_error(core, "__cad.triangulate: expected rings"));
     ManifoldPolygons *polys = polygons_from_js(ctx, args[0], result);
     if (!polys) return false;
     ManifoldTriangulation *tr = manifold_triangulate(malloc(manifold_triangulation_size()), polys, NUM(1));
     manifold_delete_polygons(polys);
     size_t n = manifold_triangulation_num_tri(tr);
     int *idx = malloc((n ? n : 1) * 3 * sizeof *idx);
-    if (!idx) { manifold_delete_triangulation(tr); THROW(temen_range_error(core, "out of memory")); }
+    if (!idx) { manifold_delete_triangulation(tr); THROW(nabu_range_error(core, "out of memory")); }
     manifold_triangulation_tri_verts(idx, tr);
     manifold_delete_triangulation(tr);
     JsValue arr = js_array_new(ctx, (uint32_t)(n * 3));
-    if (js_is_undefined(arr)) { free(idx); THROW(temen_range_error(core, "out of memory")); }
+    if (js_is_undefined(arr)) { free(idx); THROW(nabu_range_error(core, "out of memory")); }
     js_gc_protect(core->vm, &arr);
     bool ok = true;
     for (size_t i = 0; i < n * 3 && ok; i++) ok = js_array_push(core->vm, arr, js_number(idx[i]));
     js_gc_unprotect(core->vm, &arr);
     free(idx);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = arr;
     return true;
 }
@@ -583,14 +583,14 @@ static bool n_triangulate(JsContext *ctx, JsValue this_val, const JsValue *args,
 /* mesh(h) -> { positions: [x, y, z, ...], triangles: [a, b, c, ...] }: a shape's mesh for mesh-level algorithms */
 static bool n_mesh(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     ManifoldManifold *m = SHAPE(0);
     ManifoldMeshGL *mesh = manifold_get_meshgl(malloc(manifold_meshgl_size()), m);
     measure(core, args[0], m);
     size_t nprop = manifold_meshgl_num_prop(mesh), nv = manifold_meshgl_num_vert(mesh), nt = manifold_meshgl_num_tri(mesh);
     float *props = malloc((manifold_meshgl_vert_properties_length(mesh) + 1) * sizeof(float));
     uint32_t *tv = malloc((manifold_meshgl_tri_length(mesh) + 1) * sizeof(uint32_t));
-    if (!props || !tv) { free(props); free(tv); manifold_delete_meshgl(mesh); THROW(temen_range_error(core, "out of memory")); }
+    if (!props || !tv) { free(props); free(tv); manifold_delete_meshgl(mesh); THROW(nabu_range_error(core, "out of memory")); }
     manifold_meshgl_vert_properties(props, mesh);
     manifold_meshgl_tri_verts(tv, mesh);
     manifold_delete_meshgl(mesh);
@@ -601,10 +601,10 @@ static bool n_mesh(JsContext *ctx, JsValue this_val, const JsValue *args, int ar
     bool ok = !js_is_undefined(obj) && !js_is_undefined(pos) && !js_is_undefined(tri);
     for (size_t i = 0; i < nv && ok; i++) for (int k = 0; k < 3 && ok; k++) ok = js_array_push(core->vm, pos, js_number(props[i * nprop + k]));
     for (size_t i = 0; i < nt * 3 && ok; i++) ok = js_array_push(core->vm, tri, js_number(tv[i]));
-    if (ok) ok = temen_object_set(core, obj, "positions", pos) && temen_object_set(core, obj, "triangles", tri);
+    if (ok) ok = nabu_object_set(core, obj, "positions", pos) && nabu_object_set(core, obj, "triangles", tri);
     js_gc_unprotect(core->vm, &tri); js_gc_unprotect(core->vm, &pos); js_gc_unprotect(core->vm, &obj);
     free(props); free(tv);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = obj;
     return true;
 }
@@ -685,7 +685,7 @@ static ManifoldManifold *build_solid(const float *pos, size_t nv, const uint32_t
 
 /* Oriented, built, and flipped when the volume comes out negative; throws "mesh status X" like meshFromTriangles. */
 static bool solid_from_arrays(JsContext *ctx, float *pos, size_t nv, uint32_t *tri, size_t nt, JsValue *result) {
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     orient_consistently(tri, nt);
     ManifoldError st;
     ManifoldManifold *m = build_solid(pos, nv, tri, nt, &st);
@@ -693,7 +693,7 @@ static bool solid_from_arrays(JsContext *ctx, float *pos, size_t nv, uint32_t *t
         char msg[128];
         snprintf(msg, sizeof msg, "mesh status %s", (size_t)st < sizeof STATUS_NAMES / sizeof *STATUS_NAMES ? STATUS_NAMES[st] : "unknown");
         manifold_delete_manifold(m);
-        THROW(temen_range_error(core, msg));
+        THROW(nabu_range_error(core, msg));
     }
     if (manifold_volume(m) < 0) {
         manifold_delete_manifold(m);
@@ -703,10 +703,10 @@ static bool solid_from_arrays(JsContext *ctx, float *pos, size_t nv, uint32_t *t
     return ret_handle(core, m, result);
 }
 
-/* temen_cut_mesh (temencad.h), which guard.cpp runs under its guard: the part of a closed mesh with
+/* nabu_cut_mesh (nabucad.h), which guard.cpp runs under its guard: the part of a closed mesh with
  * coordinate[axis] <= value, cut face filled. */
-int temen_cut_mesh_unguarded(TemenCore *core, const float *positions, size_t n_verts, const uint32_t *indices, size_t n_tris,
-                   int axis, double value, TemenPart *out) {
+int nabu_cut_mesh_unguarded(NabuCore *core, const float *positions, size_t n_verts, const uint32_t *indices, size_t n_tris,
+                   int axis, double value, NabuPart *out) {
     memset(out, 0, sizeof *out);
     if (axis < 0 || axis > 2 || !n_tris) return 1;
     float *pos = malloc(n_verts * 3 * sizeof *pos);
@@ -752,18 +752,18 @@ int temen_cut_mesh_unguarded(TemenCore *core, const float *positions, size_t n_v
 /* solidFromTriangles(positions[], tris[]) */
 static bool n_solid_from_triangles(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 2 || !js_is_array(args[0]) || !js_is_array(args[1])) THROW(temen_type_error(core, "__cad.solidFromTriangles: expected two arrays"));
+    NabuCore *core = CORE();
+    if (argc < 2 || !js_is_array(args[0]) || !js_is_array(args[1])) THROW(nabu_type_error(core, "__cad.solidFromTriangles: expected two arrays"));
     uint32_t np = js_array_length(args[0]), nt = js_array_length(args[1]);
-    if (np % 3 || nt % 3) THROW(temen_type_error(core, "__cad.solidFromTriangles: lengths must be multiples of 3"));
+    if (np % 3 || nt % 3) THROW(nabu_type_error(core, "__cad.solidFromTriangles: lengths must be multiples of 3"));
     float *pos = malloc((np ? np : 1) * sizeof *pos);
     uint32_t *tri = malloc((nt ? nt : 1) * sizeof *tri);
-    if (!pos || !tri) { free(pos); free(tri); THROW(temen_range_error(core, "out of memory")); }
-    for (uint32_t i = 0; i < np; i++) { JsValue v = js_array_get(args[0], i); if (!js_is_number(v)) { free(pos); free(tri); THROW(temen_type_error(core, "__cad.solidFromTriangles: positions must be numbers")); } pos[i] = (float)js_get_number(v); }
+    if (!pos || !tri) { free(pos); free(tri); THROW(nabu_range_error(core, "out of memory")); }
+    for (uint32_t i = 0; i < np; i++) { JsValue v = js_array_get(args[0], i); if (!js_is_number(v)) { free(pos); free(tri); THROW(nabu_type_error(core, "__cad.solidFromTriangles: positions must be numbers")); } pos[i] = (float)js_get_number(v); }
     for (uint32_t i = 0; i < nt; i++) {
         JsValue v = js_array_get(args[1], i);
         double d = js_is_number(v) ? js_get_number(v) : -1;
-        if (d < 0 || d >= np / 3 || d != floor(d)) { free(pos); free(tri); THROW(temen_range_error(core, "__cad.solidFromTriangles: triangle index out of range")); }
+        if (d < 0 || d >= np / 3 || d != floor(d)) { free(pos); free(tri); THROW(nabu_range_error(core, "__cad.solidFromTriangles: triangle index out of range")); }
         tri[i] = (uint32_t)d;
     }
     bool ok = solid_from_arrays(ctx, pos, np / 3, tri, nt / 3, result);
@@ -774,15 +774,15 @@ static bool n_solid_from_triangles(JsContext *ctx, JsValue this_val, const JsVal
 /* heightmapSolid(gray[], nx, nz, x0, z0, width, depth, base, height): the relief plate of image.js heightmap() */
 static bool n_heightmap_solid(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 9 || !js_is_array(args[0])) THROW(temen_type_error(core, "__cad.heightmapSolid: bad arguments"));
+    NabuCore *core = CORE();
+    if (argc < 9 || !js_is_array(args[0])) THROW(nabu_type_error(core, "__cad.heightmapSolid: bad arguments"));
     size_t nx = (size_t)NUM(1), nz = (size_t)NUM(2);
     double x0 = NUM(3), z0 = NUM(4), width = NUM(5), depth = NUM(6), base = NUM(7), height = NUM(8);
-    if (nx < 2 || nz < 2 || js_array_length(args[0]) < nx * nz) THROW(temen_range_error(core, "__cad.heightmapSolid: grid too small"));
+    if (nx < 2 || nz < 2 || js_array_length(args[0]) < nx * nz) THROW(nabu_range_error(core, "__cad.heightmapSolid: grid too small"));
     size_t nv = nx * nz * 2, nt = ((nx - 1) * (nz - 1) * 2 + (nx - 1) * 2 + (nz - 1) * 2) * 2;
     float *pos = malloc(nv * 3 * sizeof *pos);
     uint32_t *tri = malloc(nt * 3 * sizeof *tri);
-    if (!pos || !tri) { free(pos); free(tri); THROW(temen_range_error(core, "out of memory")); }
+    if (!pos || !tri) { free(pos); free(tri); THROW(nabu_range_error(core, "out of memory")); }
     size_t p = 0;
     for (size_t j = 0; j < nz; j++) for (size_t i = 0; i < nx; i++) {
         JsValue gv = js_array_get(args[0], (uint32_t)(j * nx + i));
@@ -871,19 +871,19 @@ static double ray_distance(const double *o, const double *d, const Tri *tris, si
 
 static bool n_min_wall(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     ManifoldManifold *m = SHAPE(0);
     double samples = NUM(1);
     size_t n;
     Tri *all = mesh_tris(m, &n);
-    if (!all) THROW(temen_range_error(core, "out of memory"));
+    if (!all) THROW(nabu_range_error(core, "out of memory"));
     double total = 0;
     for (size_t i = 0; i < n; i++) total += all[i].area;
     double min_area = fmin(0.02, total / 1e5);
     size_t nf = 0;
     const Tri **faces = malloc((n + 1) * sizeof *faces);
     const Tri **picked = malloc((n + (size_t)samples + 2) * sizeof *picked);
-    if (!faces || !picked) { free(all); free(faces); free(picked); THROW(temen_range_error(core, "out of memory")); }
+    if (!faces || !picked) { free(all); free(faces); free(picked); THROW(nabu_range_error(core, "out of memory")); }
     for (size_t i = 0; i < n; i++) if (all[i].area >= min_area) faces[nf++] = &all[i];
     size_t np = 0;
     if ((double)nf <= samples) { for (size_t i = 0; i < nf; i++) picked[np++] = faces[i]; }
@@ -903,20 +903,20 @@ static bool n_min_wall(JsContext *ctx, JsValue this_val, const JsValue *args, in
     JsValue obj = js_object_new(ctx);
     bool ok = !js_is_undefined(obj);
     js_gc_protect(core->vm, &obj);
-    if (ok) ok = temen_object_set(core, obj, "thickness", js_number(best));
+    if (ok) ok = nabu_object_set(core, obj, "thickness", js_number(best));
     if (ok) {
         if (at) {
             JsValue arr = js_array_new(ctx, 3);
             ok = !js_is_undefined(arr);
             js_gc_protect(core->vm, &arr);
             for (int k = 0; k < 3 && ok; k++) ok = js_array_push(core->vm, arr, js_number(at[k]));
-            if (ok) ok = temen_object_set(core, obj, "at", arr);
+            if (ok) ok = nabu_object_set(core, obj, "at", arr);
             js_gc_unprotect(core->vm, &arr);
-        } else ok = temen_object_set(core, obj, "at", js_null());
+        } else ok = nabu_object_set(core, obj, "at", js_null());
     }
     js_gc_unprotect(core->vm, &obj);
     free(all); free(faces); free(picked);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = obj;
     return true;
 }
@@ -924,22 +924,22 @@ static bool n_min_wall(JsContext *ctx, JsValue this_val, const JsValue *args, in
 /* ---- images: imageResize(gray, w, h, nw, nh) and imageBlur(gray, w, h, radius), float32 storage like the app ---- */
 
 static float *read_gray(JsContext *ctx, JsValue arr, size_t n, JsValue *result) {
-    TemenCore *core = CORE();
-    if (!js_is_array(arr) || js_array_length(arr) < n) { *result = temen_type_error(core, "__cad: image data too short"); return NULL; }
+    NabuCore *core = CORE();
+    if (!js_is_array(arr) || js_array_length(arr) < n) { *result = nabu_type_error(core, "__cad: image data too short"); return NULL; }
     float *g = malloc((n ? n : 1) * sizeof *g);
-    if (!g) { *result = temen_range_error(core, "out of memory"); return NULL; }
+    if (!g) { *result = nabu_range_error(core, "out of memory"); return NULL; }
     for (size_t i = 0; i < n; i++) { JsValue v = js_array_get(arr, (uint32_t)i); g[i] = (float)(js_is_number(v) ? js_get_number(v) : 0); }
     return g;
 }
 static bool gray_to_js(JsContext *ctx, const float *g, size_t n, JsValue *result) {
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     JsValue arr = js_array_new(ctx, (uint32_t)n);
-    if (js_is_undefined(arr)) THROW(temen_range_error(core, "out of memory"));
+    if (js_is_undefined(arr)) THROW(nabu_range_error(core, "out of memory"));
     js_gc_protect(core->vm, &arr);
     bool ok = true;
     for (size_t i = 0; i < n && ok; i++) ok = js_array_push(core->vm, arr, js_number(g[i]));
     js_gc_unprotect(core->vm, &arr);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = arr;
     return true;
 }
@@ -950,11 +950,11 @@ static double gray_at(const float *g, long w, long h, long x, long y) {
 static bool n_image_resize(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
     long w = (long)NUM(1), h = (long)NUM(2), nw = (long)NUM(3), nh = (long)NUM(4);
-    if (w < 1 || h < 1 || nw < 1 || nh < 1) THROW(temen_range_error(CORE(), "__cad.imageResize: bad size"));
+    if (w < 1 || h < 1 || nw < 1 || nh < 1) THROW(nabu_range_error(CORE(), "__cad.imageResize: bad size"));
     float *g = read_gray(ctx, argc > 0 ? args[0] : js_undefined(), (size_t)(w * h), result);
     if (!g) return false;
     float *out = malloc((size_t)(nw * nh) * sizeof *out);
-    if (!out) { free(g); THROW(temen_range_error(CORE(), "out of memory")); }
+    if (!out) { free(g); THROW(nabu_range_error(CORE(), "out of memory")); }
     double sx = (double)w / nw, sy = (double)h / nh;
     for (long y = 0; y < nh; y++) for (long x = 0; x < nw; x++) {
         double px = (x + 0.5) * sx - 0.5, py = (y + 0.5) * sy - 0.5;
@@ -969,12 +969,12 @@ static bool n_image_resize(JsContext *ctx, JsValue this_val, const JsValue *args
 static bool n_image_blur(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
     long w = (long)NUM(1), h = (long)NUM(2), radius = (long)NUM(3);
-    if (w < 1 || h < 1 || radius < 1) THROW(temen_range_error(CORE(), "__cad.imageBlur: bad size"));
+    if (w < 1 || h < 1 || radius < 1) THROW(nabu_range_error(CORE(), "__cad.imageBlur: bad size"));
     size_t n = (size_t)(w * h);
     float *src = read_gray(ctx, argc > 0 ? args[0] : js_undefined(), n, result);
     if (!src) return false;
     float *tmp = malloc(n * sizeof *tmp), *out = malloc(n * sizeof *out);
-    if (!tmp || !out) { free(src); free(tmp); free(out); THROW(temen_range_error(CORE(), "out of memory")); }
+    if (!tmp || !out) { free(src); free(tmp); free(out); THROW(nabu_range_error(CORE(), "out of memory")); }
     double nn = 2 * radius + 1;
     for (int pass = 0; pass < 2; pass++) {
         const float *in = pass == 0 ? src : out;
@@ -1051,14 +1051,14 @@ static bool n_min_gap(JsContext *ctx, JsValue this_val, const JsValue *args, int
 /* annotate(json): a dimension or mark record for the host to draw and report; never geometry */
 static bool n_annotate(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
-    if (argc < 1 || !js_is_string(args[0])) THROW(temen_type_error(core, "__cad.annotate: expected a JSON string"));
-    char *json = temen_value_to_utf8(core, args[0]);
-    if (!json) THROW(temen_range_error(core, "out of memory"));
+    NabuCore *core = CORE();
+    if (argc < 1 || !js_is_string(args[0])) THROW(nabu_type_error(core, "__cad.annotate: expected a JSON string"));
+    char *json = nabu_value_to_utf8(core, args[0]);
+    if (!json) THROW(nabu_range_error(core, "out of memory"));
     if (core->n_annotations == core->cap_annotations) {
         size_t cap = core->cap_annotations ? core->cap_annotations * 2 : 16;
         char **n = realloc(core->annotations, cap * sizeof *n);
-        if (!n) { free(json); THROW(temen_range_error(core, "out of memory")); }
+        if (!n) { free(json); THROW(nabu_range_error(core, "out of memory")); }
         core->annotations = n; core->cap_annotations = cap;
     }
     core->annotations[core->n_annotations++] = json;
@@ -1084,64 +1084,64 @@ static bool n_num_tri(JsContext *ctx, JsValue this_val, const JsValue *args, int
 /* bounds(h) -> [minx, miny, minz, maxx, maxy, maxz] */
 static bool n_bounds(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val;
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     ManifoldManifold *m = SHAPE(0);
     ManifoldBox *box = manifold_bounding_box(malloc(manifold_box_size()), m);
     measure(core, args[0], m);
     ManifoldVec3 lo = manifold_box_min(box), hi = manifold_box_max(box);
     manifold_delete_box(box);
     JsValue arr = js_array_new(ctx, 6);
-    if (js_is_undefined(arr)) THROW(temen_range_error(core, "out of memory"));
+    if (js_is_undefined(arr)) THROW(nabu_range_error(core, "out of memory"));
     js_gc_protect(core->vm, &arr);
     double v[6] = { lo.x, lo.y, lo.z, hi.x, hi.y, hi.z };
     bool ok = true;
     for (int i = 0; i < 6 && ok; i++) ok = js_array_push(core->vm, arr, js_number(v[i]));
     js_gc_unprotect(core->vm, &arr);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = arr;
     return true;
 }
 
 /* ---------------------------------------------------------- output */
 
-static bool emit(JsContext *ctx, const JsValue *args, int argc, TemenMessageKind kind, JsValue *result) {
-    TemenCore *core = CORE();
-    char *text = argc > 0 ? temen_value_to_utf8(core, args[0]) : strdup("");
+static bool emit(JsContext *ctx, const JsValue *args, int argc, NabuMessageKind kind, JsValue *result) {
+    NabuCore *core = CORE();
+    char *text = argc > 0 ? nabu_value_to_utf8(core, args[0]) : strdup("");
     const char *file = NULL;
     int line = 0;
-    temen_where(core, &file, &line);
-    temen_message(core, kind, text ? text : "", file, line);
+    nabu_where(core, &file, &line);
+    nabu_message(core, kind, text ? text : "", file, line);
     free(text);
     *result = js_undefined();
     return true;
 }
-static bool n_log(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) { (void)this_val; return emit(ctx, args, argc, TEMEN_LOG, result); }
-static bool n_warn(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) { (void)this_val; return emit(ctx, args, argc, TEMEN_WARN, result); }
+static bool n_log(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) { (void)this_val; return emit(ctx, args, argc, NABU_LOG, result); }
+static bool n_warn(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) { (void)this_val; return emit(ctx, args, argc, NABU_WARN, result); }
 
 /* where() -> [file, line] of the script line that called the prelude function now running, or undefined */
 static bool n_where(JsContext *ctx, JsValue this_val, const JsValue *args, int argc, JsValue *result) {
     (void)this_val; (void)args; (void)argc;
-    TemenCore *core = CORE();
+    NabuCore *core = CORE();
     const char *file = NULL;
     int line = 0;
-    if (!temen_where(core, &file, &line)) { *result = js_undefined(); return true; }
+    if (!nabu_where(core, &file, &line)) { *result = js_undefined(); return true; }
     JsValue arr = js_array_new(ctx, 2);
-    if (js_is_undefined(arr)) THROW(temen_range_error(core, "out of memory"));
+    if (js_is_undefined(arr)) THROW(nabu_range_error(core, "out of memory"));
     js_gc_protect(core->vm, &arr);
     /* root the string before the push: growing the array is a safe point and would let the collector take it */
-    JsValue name = temen_string(core, file, strlen(file));
+    JsValue name = nabu_string(core, file, strlen(file));
     js_gc_protect(core->vm, &name);
     bool ok = js_is_string(name) && js_array_push(core->vm, arr, name) && js_array_push(core->vm, arr, js_number(line));
     js_gc_unprotect(core->vm, &name);
     js_gc_unprotect(core->vm, &arr);
-    if (!ok) THROW(temen_range_error(core, "out of memory"));
+    if (!ok) THROW(nabu_range_error(core, "out of memory"));
     *result = arr;
     return true;
 }
 
 /* -------------------------------------------------------- install */
 
-typedef TemenNativeEntry Entry;
+typedef NabuNativeEntry Entry;
 static const Entry ENTRIES[] = {
     { "cube", n_cube }, { "cylinder", n_cylinder }, { "sphere", n_sphere },
     { "boolean", n_boolean }, { "batch", n_batch }, { "hull", n_hull }, { "hullPoints", n_hull_points },
@@ -1160,19 +1160,19 @@ static const Entry ENTRIES[] = {
     { "extrude", n_extrude }, { "revolve", n_revolve }, { "project", n_project }, { "slice", n_slice },
 };
 
-bool temen_install_cad(TemenCore *core) {
+bool nabu_install_cad(NabuCore *core) {
     JsValue ns = js_object_new(core->ctx);
     if (js_is_undefined(ns)) return false;
     core->cad_ns = ns;
     for (size_t i = 0; i < sizeof ENTRIES / sizeof ENTRIES[0]; i++) {
         /* through the guard (guard.cpp): a geometry kernel failure becomes a build error, not a crash */
-        JsValue fn = js_native_new(core->ctx, ENTRIES[i].name, temen_guarded_native, (void *)&ENTRIES[i]);
+        JsValue fn = js_native_new(core->ctx, ENTRIES[i].name, nabu_guarded_native, (void *)&ENTRIES[i]);
         if (js_is_undefined(fn)) return false;
         core->slot_a = fn;
-        if (!temen_object_set(core, core->cad_ns, ENTRIES[i].name, fn)) return false;
+        if (!nabu_object_set(core, core->cad_ns, ENTRIES[i].name, fn)) return false;
     }
-    if (!temen_install_text(core, core->cad_ns)) return false;
-    if (!temen_install_assets(core, core->cad_ns)) return false;
+    if (!nabu_install_text(core, core->cad_ns)) return false;
+    if (!nabu_install_assets(core, core->cad_ns)) return false;
     core->slot_a = js_undefined();
-    return temen_object_set(core, js_context_globals(core->ctx), "__cad", core->cad_ns);
+    return nabu_object_set(core, js_context_globals(core->ctx), "__cad", core->cad_ns);
 }

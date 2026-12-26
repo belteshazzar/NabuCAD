@@ -25,7 +25,7 @@ export function buildSTL(parts) {
   const triangles = parts.reduce((n, p) => n + triangleCount(p), 0);
   const data = new ArrayBuffer(84 + triangles * 50);
   const view = new DataView(data);
-  new Uint8Array(data).set(new TextEncoder().encode('TemenCAD binary STL'.padEnd(80, ' ')).subarray(0, 80));
+  new Uint8Array(data).set(new TextEncoder().encode('NabuCAD binary STL'.padEnd(80, ' ')).subarray(0, 80));
   view.setUint32(80, triangles, true);
   let o = 84;
   for (const p of parts) {
@@ -74,7 +74,7 @@ ${tris.join('\n')}
 
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
-<metadata name="Application">TemenCAD</metadata>
+<metadata name="Application">NabuCAD</metadata>
 <resources>
 <basematerials id="1">
 ${materials.join('\n')}
