@@ -2,9 +2,9 @@
  * Shared-shape catalogue in the app: browse and add packages from the static catalogue site, and
  * share the current project as a package (publish endpoint, or download + instructions).
  */
-import { CATALOG_URL, CATALOG_REPO_URL, PUBLISH_URL } from './config.js';
+import { CATALOG_URL, CATALOG_REPO_URL, PUBLISH_URL, PUBLISH_FORMAT } from './config.js';
 import { ENTRY, isScript } from './project.js';
-import { readPackage, vendorPackage, addImportLine, buildPackage, validateManifest, findExports, slugify, LICENSES, API_VERSION } from './package.js';
+import { readPackage, vendorPackage, addImportLine, buildPackage, packageFiles, validateManifest, findExports, slugify, LICENSES, API_VERSION } from './package.js';
 
 let indexPromise = null;
 /** index.json, fetched once per session (the browser cache handles revalidation on later loads). */
@@ -193,10 +193,15 @@ export function initCatalog(o) {
     try {
       if (PUBLISH_URL) {
         setBusy(`Uploading ${manifest.name}.nabu and opening a pull request…`);
-        const body = new FormData();
-        body.append('manifest', JSON.stringify(manifest));
-        body.append('package', new Blob([bytes], { type: 'application/zip' }), `${manifest.name}.nabu`);
-        const res = await fetch(PUBLISH_URL, { method: 'POST', body });
+        let res;
+        if (PUBLISH_FORMAT === 'json') {
+          res = await fetch(PUBLISH_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manifest, files: packageFiles(project, thumb) }) });
+        } else {
+          const body = new FormData();
+          body.append('manifest', JSON.stringify(manifest));
+          body.append('package', new Blob([bytes], { type: 'application/zip' }), `${manifest.name}.nabu`);
+          res = await fetch(PUBLISH_URL, { method: 'POST', body });
+        }
         const out = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(out.error ?? `HTTP ${res.status}`);
         showResult(`Submitted. A maintainer will review the pull request:`, out.pullRequest);

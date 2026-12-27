@@ -9,11 +9,16 @@ export const CATALOG_URL = (() => { try { return (typeof window !== 'undefined' 
 export const CATALOG_REPO_URL = 'https://github.com/belteshazzar/NabuCAD-catalog';
 
 /**
- * Publish endpoint (the Cloudflare Worker in the catalogue repo's publish-worker/ folder) that turns a
- * submitted package into a pull request. Empty means "not deployed": the Share dialog then downloads the
- * package and explains how to open the pull request by hand.
+ * Publish endpoint that turns a submitted package into a pull request. Empty means "not deployed": the
+ * Share dialog then downloads the package and explains how to open the pull request by hand.
+ *
+ * PUBLISH_FORMAT says what it is sent. 'zip': the package as a multipart form, for the Cloudflare Worker in
+ * the catalogue repo's publish-worker/ folder. 'json': its files as base64 in JSON, for the lamassu-web
+ * service in publish-service/ that replaces the worker. Change both together; when the worker is gone,
+ * 'zip' can go too.
  */
 export const PUBLISH_URL = 'https://nabucad-publish.nabucad.workers.dev';
+export const PUBLISH_FORMAT = 'zip';
 
 /**
  * Shared assistant access (the Cloudflare Worker in assistant-worker/) for people with an invite code.

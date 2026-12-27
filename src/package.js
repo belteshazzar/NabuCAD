@@ -7,7 +7,7 @@
  * the module from there, so projects stay self-contained and pinned.
  */
 import { strToU8, strFromU8 } from 'fflate';
-import { Project, ENTRY, isScript } from './project.js';
+import { Project, ENTRY, isScript, toBase64 } from './project.js';
 
 export const MANIFEST = 'manifest.json';
 export const THUMB = 'thumb.png';
@@ -57,6 +57,20 @@ export function buildPackage(project, manifest, thumbPng = null) {
   p.files.set(MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
   if (thumbPng) p.files.set(THUMB, thumbPng);
   return p.toZip();
+}
+
+/**
+ * A package's files as { path: base64 }, for the publish service that takes files instead of a zip. It has
+ * no manifest.json: the service writes that itself from the manifest it is sent.
+ */
+export function packageFiles(project, thumbPng = null) {
+  const files = {};
+  for (const name of project.names()) {
+    const content = project.get(name);
+    files[name] = toBase64(typeof content === 'string' ? strToU8(content) : new Uint8Array(content));
+  }
+  if (thumbPng) files[THUMB] = toBase64(new Uint8Array(thumbPng));
+  return files;
 }
 
 /** Parse a package: { manifest, project (without manifest/thumb), thumb } — throws on an invalid manifest. */
