@@ -1,0 +1,25 @@
+name = "nabucad-assistant"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false
+
+# The system prompt and tool list come from the app's own src/agent.js, so redeploy after changing either.
+[build]
+command = "node scripts/build-contract.mjs"
+
+# Secrets (set with `wrangler secret put <NAME>`):
+#   ANTHROPIC_API_KEY  key of a Console workspace used only for this, with a monthly spend limit
+#   ADMIN_TOKEN        at least 32 random characters; what scripts/invites.mjs signs in with
+[vars]
+ALLOWED_ORIGINS = "https://belteshazzar.github.io"
+DAILY_USD = "3"       # everyone together, per UTC day
+MONTHLY_USD = "20"    # everyone together, per UTC month; the Console workspace limit is the backstop
+
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "Ledger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ledger"]

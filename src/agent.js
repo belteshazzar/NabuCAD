@@ -1,6 +1,7 @@
 /**
  * Chat assistant that edits the model script. Runs in the browser with the
- * user's own Anthropic API key (bring-your-own-key; nothing is proxied).
+ * user's own Anthropic API key (sent straight to Anthropic), or with an invite
+ * code through the shared-access worker (assistant-worker/).
  *
  * The agent never drives the UI directly: it reads and edits the script,
  * builds it, and reads the same diagnostics the user sees.
@@ -18,6 +19,9 @@ export const MODELS = [
   ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (faster, cheaper)'],
 ];
 export const DEFAULT_MODEL = 'claude-opus-5-5';
+/** What shared access runs on; the worker enforces it and needs its price (assistant-worker/src/pricing.js). */
+export const SHARED_MODEL = 'claude-sonnet-5-5';
+const EFFORT = 'medium';
 
 import { referenceFromHtml } from './api-text.js';
 import { PLATES } from './plate.js';
@@ -90,10 +94,13 @@ export class Agent {
     this.abort = null;
   }
 
-  configure({ apiKey, model }) {
+  /** With an API key, talk to Anthropic; otherwise, with an invite code, to the shared-access worker. */
+  configure({ apiKey, model, inviteCode, sharedUrl }) {
     this.apiKey = apiKey;
-    this.model = model || DEFAULT_MODEL;
-    this.client = apiKey ? new Anthropic({ apiKey, dangerouslyAllowBrowser: true }) : null;
+    this.shared = !apiKey && !!inviteCode && !!sharedUrl;
+    this.model = this.shared ? SHARED_MODEL : model || DEFAULT_MODEL;
+    this.client = apiKey ? new Anthropic({ apiKey, dangerouslyAllowBrowser: true })
+      : this.shared ? new Anthropic({ apiKey: null, authToken: inviteCode, baseURL: sharedUrl, dangerouslyAllowBrowser: true }) : null;
   }
 
   reset() { this.messages = []; this.notes = []; this.attachments = []; }
@@ -293,7 +300,7 @@ export class Agent {
       model: this.model,
       max_tokens: 32000,
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-      output_config: { effort: 'medium' },
+      output_config: { effort: EFFORT },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       tools: this.tools(),
@@ -341,9 +348,18 @@ export class Agent {
   }
 }
 
+/** The parts of a request the shared-access worker fixes itself (assistant-worker/scripts/build-contract.mjs). */
+export function assistantContract() {
+  const tools = new Agent({}).tools().map(({ name, description, input_schema, eager_input_streaming }) =>
+    ({ name, description, input_schema, ...(eager_input_streaming ? { eager_input_streaming } : {}) }));
+  return { model: SHARED_MODEL, effort: EFFORT, system: SYSTEM, tools };
+}
+
 /** Human-readable error text, using the SDK's typed errors. */
 export function describeAgentError(err) {
   if (err?.name === 'AbortError') return 'Stopped.';
+  const shared = err instanceof Anthropic.APIError ? err.error?.error : null;
+  if (shared?.type?.startsWith('shared_')) return shared.message; // the shared-access worker says what to do
   if (err instanceof Anthropic.AuthenticationError) return 'The API key was rejected. Check it in Assistant settings.';
   if (err instanceof Anthropic.PermissionDeniedError) return 'This key is not allowed to use that model.';
   if (err instanceof Anthropic.RateLimitError) return 'Rate limited by the API. Wait a moment and try again.';

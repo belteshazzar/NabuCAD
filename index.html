@@ -245,7 +245,11 @@
         <label class="field">Anthropic API key
           <input type="password" name="apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" />
         </label>
-        <label class="field">Model
+        <p class="muted small" data-shared hidden>No key? With an invite code the assistant runs on NabuCAD's shared credit, up to a monthly allowance. Your messages and project then pass through NabuCAD's server on their way to Anthropic; it doesn't store them. Your own key is used instead whenever one is set.</p>
+        <label class="field" data-shared hidden>Invite code
+          <input type="password" name="inviteCode" autocomplete="off" spellcheck="false" placeholder="nabu-…" />
+        </label>
+        <label class="field">Model (with your own key)
           <select name="model"></select>
         </label>
         <label class="check-field"><input type="checkbox" name="keepInFile" /> Keep the conversation in saved project files</label>

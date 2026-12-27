@@ -8,6 +8,7 @@
  * can be undone, and any undo put back.
  */
 import { Agent, MODELS, DEFAULT_MODEL, describeAgentError } from './agent.js';
+import { ASSISTANT_URL } from './config.js';
 import { classify, prepareImage, projectImage } from './attachments.js';
 import { BlobStore, pruneBlobs, saveLocal, loadLocal, clearLocal, bytesToBase64, base64ToBytes as base64Bytes } from './chat-store.js';
 import { isTextFile } from './project.js';
@@ -75,8 +76,21 @@ export function initChat({ root, host, onChange = () => {} }) {
 
   const agent = new Agent({ ...host, showImage, saveAttachment });
   function applySettings() {
-    agent.configure({ apiKey: settings.apiKey, model: settings.model || DEFAULT_MODEL });
-    modelEl.textContent = settings.apiKey ? (MODELS.find((m) => m[0] === agent.model)?.[1] ?? agent.model) : 'No API key set';
+    agent.configure({ apiKey: settings.apiKey, model: settings.model || DEFAULT_MODEL, inviteCode: settings.inviteCode, sharedUrl: ASSISTANT_URL });
+    modelEl.textContent = agent.shared ? 'Shared access' : settings.apiKey ? (MODELS.find((m) => m[0] === agent.model)?.[1] ?? agent.model) : ASSISTANT_URL ? 'No API key or invite code' : 'No API key set';
+    showAllowance();
+  }
+  /** With an invite code, say what it has left this month beside the model. */
+  async function showAllowance() {
+    if (!agent.shared) return;
+    const code = settings.inviteCode;
+    let label = 'Shared access';
+    try {
+      const res = await fetch(`${ASSISTANT_URL}/v1/allowance`, { headers: { authorization: `Bearer ${code}` } });
+      const left = await res.json();
+      label = res.ok ? `Shared access · ${left.paused ? 'switched off' : `$${left.leftUsd.toFixed(2)} left this month`}` : 'Shared access · invite code not valid';
+    } catch { /* offline: the next message will say so */ }
+    if (agent.shared && settings.inviteCode === code) modelEl.textContent = label;
   }
   applySettings();
 
@@ -579,16 +593,16 @@ export function initChat({ root, host, onChange = () => {} }) {
   }
 
   function showEmpty() {
-    if (!log.children.length) addMsg('empty', settings.apiKey
+    if (!log.children.length) addMsg('empty', agent.client
       ? 'Describe what you want to build or change. The assistant edits the script, builds it, and checks the result.'
-      : 'Set your Anthropic API key in Assistant settings to start.');
+      : ASSISTANT_URL ? 'Enter an invite code or your own Anthropic API key in Assistant settings to start.' : 'Set your Anthropic API key in Assistant settings to start.');
   }
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const text = input.value.trim();
     if ((!text && !attached.length) || agent.busy) return;
-    if (!settings.apiKey) { openSettings(); return; }
+    if (!agent.client) { openSettings(); return; }
     log.querySelector('.msg.empty')?.remove();
     const sending = attached;
     if (!text && sending.every((a) => a.kind === 'ref' || a.kind === 'measure')) { input.focus(); return; } // say what to do with what you pointed at
@@ -623,8 +637,9 @@ export function initChat({ root, host, onChange = () => {} }) {
       const shown = sending.filter((a) => a.kind !== 'file');
       if (shown.length) { attached = [...shown, ...attached]; renderAttached(); }
       push({ t: 'error', text: describeAgentError(err) });
-      if (err instanceof Error && /API key/.test(err.message)) openSettings();
+      if (err instanceof Error && /API key/.test(err.message) && !agent.shared) openSettings();
     } finally {
+      showAllowance();
       try { endTurn(turn); } catch (err) { console.error(err); }
       send.disabled = false; stop.hidden = true;
       if (touch) input.blur(); else input.focus(); // on a phone, drop the keyboard so the result shows
@@ -660,7 +675,9 @@ export function initChat({ root, host, onChange = () => {} }) {
 
   // Settings dialog
   for (const [id, label] of MODELS) dialogForm.elements.model.appendChild(el('option', { value: id, textContent: label }));
+  dialogForm.querySelectorAll('[data-shared]').forEach((e) => { e.hidden = !ASSISTANT_URL; });
   function openSettings() {
+    dialogForm.elements.inviteCode.value = settings.inviteCode || '';
     dialogForm.elements.apiKey.value = settings.apiKey || '';
     dialogForm.elements.model.value = settings.model || DEFAULT_MODEL;
     dialogForm.elements.keepInFile.checked = keepInFile();
@@ -671,6 +688,7 @@ export function initChat({ root, host, onChange = () => {} }) {
   dialog.addEventListener('close', () => {
     if (dialog.returnValue !== 'ok') return;
     settings.apiKey = dialogForm.elements.apiKey.value.trim();
+    settings.inviteCode = dialogForm.elements.inviteCode.value.trim().toLowerCase();
     settings.model = dialogForm.elements.model.value;
     const keep = dialogForm.elements.keepInFile.checked;
     const keepChanged = keep !== keepInFile();
