@@ -17,8 +17,8 @@ export const CATALOG_REPO_URL = 'https://github.com/belteshazzar/NabuCAD-catalog
  * service in publish-service/ that replaces the worker. Change both together; when the worker is gone,
  * 'zip' can go too.
  */
-export const PUBLISH_URL = 'https://nabucad-publish.nabucad.workers.dev';
-export const PUBLISH_FORMAT = 'zip';
+export const PUBLISH_URL = 'https://5b6946f492afbb87.lamassu-js.com/publish';
+export const PUBLISH_FORMAT = 'json';
 
 /**
  * Shared assistant access (the Cloudflare Worker in assistant-worker/) for people with an invite code.
