@@ -27,6 +27,7 @@
     "core:pick": "node core/test/pick-parity.mjs",
     "core:render": "node core/test/render-parity.mjs",
     "assistant:test": "node assistant-worker/test/smoke.mjs",
+    "assistant-service:test": "node assistant-service/scripts/build-contract.mjs && node assistant-service/test/smoke.mjs",
     "invites": "node assistant-worker/scripts/invites.mjs",
     "pack:check": "node scripts/pack-check.mjs"
   },

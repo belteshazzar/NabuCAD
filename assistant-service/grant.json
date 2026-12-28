@@ -1,0 +1,4 @@
+{
+  "egress": { "allow": ["api.anthropic.com"] },
+  "limits": { "fuel": 500000000, "deadline_ms": 30000, "stream_ms": 600000, "heap_limit": 134217728, "max_response_body": 16777216, "max_request_body": 8388608 }
+}
